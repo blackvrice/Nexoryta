@@ -1,0 +1,4 @@
+# 모든 텍스트는 LF 로 저장 · 체크아웃 (ENet 소스 SHA-256 검사와 Genesyra 바이트 비교가 줄 끝에 의존한다)
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
