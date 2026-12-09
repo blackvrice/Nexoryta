@@ -1,14 +1,14 @@
 # NexorytaDependency.cmake — 소비자 프로젝트가 Nexoryta (와 그 의존 Axiontela) 를 연결하는 도구.
 # 이 파일과 AxiontelaDependency.cmake 를 소비자 저장소의 같은 폴더 (예: cmake/) 에 복사해 둔다.
-# (바이너리 패키지 안: lib/cmake/Nexoryta/consumer/ 에 두 파일과 예시 잠금 파일이 들어 있다)
+# (바이너리 패키지 안: lib/cmake/Nexoryta/consumer/ 에 두 파일과 이 패키지를 만든 잠금 파일이 들어 있다)
 #
 #   include(cmake/NexorytaDependency.cmake)
 #   nexoryta_dependency(
 #       MODE     PACKAGE                        # PACKAGE (권장) | SYSTEM | SOURCE
 #       LOCKFILE ${CMAKE_SOURCE_DIR}/nexoryta.lock.json
 #       SOURCE_DIR ../Nexoryta                  # SOURCE 모드에서만
-#       COMPONENTS Json Binary)                 # 선택 — 패키지에 있는지 확인한다
-#   target_link_libraries(app PRIVATE Nexoryta::Json)
+#       COMPONENTS Enet Session)                # 선택 — 패키지에 있는지 확인한다
+#   target_link_libraries(app PRIVATE Nexoryta::Enet Nexoryta::Session)
 #
 # 모드
 #   PACKAGE  잠금 파일의 sdks.Axiontela · sdks.Nexoryta 정확한 버전 · 플랫폼 패키지를 받아 (또는 캐시에서) SHA-256 을
