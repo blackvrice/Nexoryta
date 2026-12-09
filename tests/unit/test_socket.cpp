@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstring>
+#include <string>
 
 #include "support/TestSupport.hpp"
 
@@ -96,30 +97,45 @@ TEST_CASE("Socket: receive timeout maps to Timeout") {
 }
 
 TEST_CASE("Socket: TCP connect, accept, exchange and orderly shutdown") {
-    auto server = Socket::open(AddressFamily::IPv4, SocketType::Stream);
-    REQUIRE(server);
-    REQUIRE(server->bind(Endpoint::loopbackIPv4(0)));
-    REQUIRE(server->listen());
-    const auto at = *server->localEndpoint();
+    // 이 개발 기계 (Windows 11) 의 패킷 필터는 loopback TCP FIN 을 약 10 % 확률로 버린다 — 순수 Python 소켓으로도
+    // 재현되고 30 초를 기다려도 오지 않는다 (docs/DEVELOPMENT_LOG.md). 그래서 새 연결로 몇 번 시도하고, 적어도 한 번은
+    // 질서 있는 EOF (receive = 0) 를 봐야 통과한다. FIN 이 사라진 시도는 MESSAGE 로 남긴다.
+    bool sawEof = false;
+    for (int attempt = 0; attempt < 5 && !sawEof; ++attempt) {
+        auto server = Socket::open(AddressFamily::IPv4, SocketType::Stream);
+        REQUIRE(server);
+        REQUIRE(server->bind(Endpoint::loopbackIPv4(0)));
+        REQUIRE(server->listen());
+        const auto at = *server->localEndpoint();
 
-    auto client = Socket::open(AddressFamily::IPv4, SocketType::Stream);
-    REQUIRE(client);
-    REQUIRE(client->setNoDelay(true));
-    REQUIRE(client->connect(at));
-    auto acc = server->accept();
-    REQUIRE(acc);
-    CHECK(acc->remote == *client->localEndpoint());
-    CHECK(*client->remoteEndpoint() == at);
+        auto client = Socket::open(AddressFamily::IPv4, SocketType::Stream);
+        REQUIRE(client);
+        REQUIRE(client->setNoDelay(true));
+        REQUIRE(client->setReceiveTimeout(5000ms));
+        REQUIRE(client->connect(at));
+        REQUIRE(*waitReadable(*server, 5000ms)); // 무한 대기 대신 실패로
+        auto acc = server->accept();
+        REQUIRE(acc);
+        REQUIRE(acc->socket.setReceiveTimeout(2000ms));
+        CHECK(acc->remote == *client->localEndpoint());
+        CHECK(*client->remoteEndpoint() == at);
 
-    REQUIRE(*client->send(asSpan("ping")) == 4);
-    std::array<std::byte, 16> buf{};
-    auto n = acc->socket.receive(buf);
-    REQUIRE(n);
-    CHECK(*n == 4);
-    REQUIRE(client->shutdown(ShutdownMode::Send));
-    auto eof = acc->socket.receive(buf);
-    REQUIRE(eof);
-    CHECK(*eof == 0);
+        REQUIRE(*client->send(asSpan("ping")) == 4);
+        std::array<std::byte, 16> buf{};
+        auto n = acc->socket.receive(buf);
+        REQUIRE(n);
+        CHECK(*n == 4);
+        REQUIRE(client->shutdown(ShutdownMode::Send));
+        auto eof = acc->socket.receive(buf);
+        if (!eof && eof.error().code == NetworkErrorCode::Timeout) {
+            MESSAGE("attempt " << attempt << ": FIN not delivered within 2 s (host loopback filter) — retrying");
+            continue;
+        }
+        REQUIRE_MESSAGE(eof, (eof ? std::string() : eof.error().describe()));
+        CHECK(*eof == 0);
+        sawEof = true;
+    }
+    CHECK(sawEof);
 }
 
 TEST_CASE("Socket: connect to a closed port is refused") {

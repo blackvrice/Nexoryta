@@ -127,3 +127,12 @@ set_tests_properties(ModuleDependencies PROPERTIES LABELS "lint")
 add_test(NAME ModuleDependenciesSelftest
     COMMAND ${CMAKE_COMMAND} -DNEXORYTA_ROOT=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/tools/check_module_deps_selftest.cmake)
 set_tests_properties(ModuleDependenciesSelftest PROPERTIES LABELS "lint")
+
+# 실제 localhost 소켓을 쓰는 테스트는 동시에 돌리지 않는다. 일부 호스트 (이 개발 기계 — docs/DEVELOPMENT_LOG.md) 의 패킷
+# 필터가 부하 중 loopback 패킷 (새 흐름의 첫 데이터그램, TCP FIN) 을 버린다 — 순수 Python 소켓으로도 재현된다
+set(NEXORYTA_LOCALHOST_TESTS Socket Udp Enet Integration GenesyraOracle)
+foreach(_t IN LISTS NEXORYTA_LOCALHOST_TESTS)
+    if(TEST ${_t})
+        set_tests_properties(${_t} PROPERTIES RESOURCE_LOCK localhost_network)
+    endif()
+endforeach()
