@@ -1,6 +1,7 @@
 # Genesyra (Sandbox) 의 고정 커밋에서 오라클 · 상호운용 테스트에 필요한 파일만 꺼낸다.
 #
-#   cmake -DGENESYRA_REPO=<Sandbox git 체크아웃 또는 URL> [-DOUT=<폴더>] -P tools/fetch_genesyra.cmake
+#   cmake [-DGENESYRA_REPO=<Sandbox git 체크아웃 또는 URL>] [-DOUT=<폴더>] -P tools/fetch_genesyra.cmake
+#   (GENESYRA_REPO 가 없으면 nexoryta.lock.json 의 references.Genesyra.repository)
 #
 # 커밋은 nexoryta.lock.json 의 references.Genesyra.commit 이다 — 작업 트리의 현재 상태가 아니라 그 커밋의 내용을
 # git archive 로 꺼내므로 체크아웃이 다른 브랜치 · 수정 중이어도 결과는 같다. 꺼낸 폴더를 NEXORYTA_GENESYRA_DIR 로 준다:
@@ -12,15 +13,15 @@
 cmake_minimum_required(VERSION 3.25)
 
 set(_root "${CMAKE_CURRENT_LIST_DIR}/..")
-if(NOT GENESYRA_REPO)
-    message(FATAL_ERROR "GENESYRA_REPO is required (local Sandbox checkout or git URL)")
-endif()
 if(NOT OUT)
     set(OUT "${_root}/build/genesyra-oracle")
 endif()
 
 file(READ "${_root}/nexoryta.lock.json" _lock)
 string(JSON _commit GET "${_lock}" references Genesyra commit)
+if(NOT GENESYRA_REPO)
+    string(JSON GENESYRA_REPO GET "${_lock}" references Genesyra repository)
+endif()
 string(LENGTH "${_commit}" _len)
 if(NOT _commit MATCHES "^[0-9a-f]+$" OR NOT _len EQUAL 40)
     message(FATAL_ERROR "nexoryta.lock.json references.Genesyra.commit is not a full SHA-1: ${_commit}")

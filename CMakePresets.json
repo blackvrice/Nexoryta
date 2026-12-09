@@ -51,6 +51,12 @@
       "cacheVariables": { "NEXORYTA_ENABLE_SANITIZERS": "ON", "NEXORYTA_AXIONTELA_MODE": "SOURCE" }
     },
     {
+      "name": "linux-clang-tsan",
+      "displayName": "Linux / Clang / ThreadSanitizer (Axiontela SOURCE)",
+      "inherits": "linux-clang",
+      "cacheVariables": { "NEXORYTA_ENABLE_TSAN": "ON", "NEXORYTA_AXIONTELA_MODE": "SOURCE" }
+    },
+    {
       "name": "macos-appleclang",
       "displayName": "macOS arm64 / Apple Clang",
       "inherits": "base",
@@ -67,6 +73,7 @@
     { "name": "linux-gcc-release", "configurePreset": "linux-gcc", "configuration": "Release" },
     { "name": "linux-clang-debug", "configurePreset": "linux-clang", "configuration": "Debug" },
     { "name": "linux-clang-asan-debug", "configurePreset": "linux-clang-asan", "configuration": "Debug" },
+    { "name": "linux-clang-tsan-debug", "configurePreset": "linux-clang-tsan", "configuration": "Debug" },
     { "name": "macos-appleclang-debug", "configurePreset": "macos-appleclang", "configuration": "Debug" },
     { "name": "macos-appleclang-release", "configurePreset": "macos-appleclang", "configuration": "Release" }
   ],
@@ -79,6 +86,7 @@
     { "name": "linux-gcc-release", "configurePreset": "linux-gcc", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "linux-clang-debug", "configurePreset": "linux-clang", "configuration": "Debug", "output": { "outputOnFailure": true } },
     { "name": "linux-clang-asan-debug", "configurePreset": "linux-clang-asan", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-clang-tsan-debug", "configurePreset": "linux-clang-tsan", "configuration": "Debug", "output": { "outputOnFailure": true }, "environment": { "TSAN_OPTIONS": "halt_on_error=1 second_deadlock_stack=1" } },
     { "name": "macos-appleclang-debug", "configurePreset": "macos-appleclang", "configuration": "Debug", "output": { "outputOnFailure": true } },
     { "name": "macos-appleclang-release", "configurePreset": "macos-appleclang", "configuration": "Release", "output": { "outputOnFailure": true } }
   ]
