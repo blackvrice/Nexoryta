@@ -1,0 +1,34 @@
+@PACKAGE_INIT@
+
+# Nexoryta 패키지 설정.
+#   find_package(Nexoryta 0.1 CONFIG REQUIRED)                         # 모든 모듈
+#   find_package(Nexoryta 0.1 CONFIG REQUIRED COMPONENTS Json Binary)  # 특정 모듈이 있는지 확인
+#   target_link_libraries(app PRIVATE Nexoryta::Json)                  # 의존 모듈 · Axiontela 는 자동으로 연결된다
+#
+# Axiontela: 이 패키지는 Axiontela @NEXORYTA_AXIONTELA_VERSION@ 으로 빌드됐다. 같은 버전 (EXACT) 이 CMAKE_PREFIX_PATH 에 있거나
+# 이미 연결돼 있어야 한다 (AxiontelaDependency.cmake 의 PACKAGE 모드 — lib/cmake/Nexoryta/consumer/).
+
+include(CMakeFindDependencyMacro)
+if(NOT TARGET Axiontela::Base)
+    find_dependency(Axiontela @NEXORYTA_AXIONTELA_VERSION@ EXACT CONFIG COMPONENTS @NEXORYTA_AXIONTELA_COMPONENTS_STR@)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/NexorytaTargets.cmake")
+
+set(Nexoryta_MODULES "@NEXORYTA_INSTALLED_MODULES@")
+set(Nexoryta_GIT_COMMIT "@NEXORYTA_GIT_COMMIT@")
+set(Nexoryta_AXIONTELA_VERSION "@NEXORYTA_AXIONTELA_VERSION@")
+set(Nexoryta_MSVC_STATIC_RUNTIME "@NEXORYTA_MSVC_STATIC_RUNTIME@")
+
+foreach(_nexoryta_component IN LISTS Nexoryta_FIND_COMPONENTS)
+    if(_nexoryta_component STREQUAL "Core" OR _nexoryta_component IN_LIST Nexoryta_MODULES)
+        set(Nexoryta_${_nexoryta_component}_FOUND TRUE)
+    else()
+        set(Nexoryta_${_nexoryta_component}_FOUND FALSE)
+        if(Nexoryta_FIND_REQUIRED_${_nexoryta_component})
+            set(Nexoryta_NOT_FOUND_MESSAGE "Nexoryta module '${_nexoryta_component}' is not in this package (modules: ${Nexoryta_MODULES})")
+        endif()
+    endif()
+endforeach()
+
+check_required_components(Nexoryta)
