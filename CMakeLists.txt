@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(Nexoryta VERSION 0.1.0 DESCRIPTION "Cross-platform C++23 network SDK" LANGUAGES C CXX)
+project(Nexoryta VERSION 0.2.0 DESCRIPTION "Cross-platform C++23 network SDK" LANGUAGES C CXX)
 
 # Nexoryta — 독립 C++23 네트워크 SDK (Axiontela 기반, Serivexa 선택). docs/ARCHITECTURE.md
 # 모듈 그래프: cmake/NexorytaModuleGraph.cmake (단일 진실원)
@@ -68,9 +68,9 @@ if(NOT Axiontela_VERSION VERSION_EQUAL NEXORYTA_AXIONTELA_VERSION)
 endif()
 
 # --- Serivexa (선택) -----------------------------------------------------------
-# v0.1.0 에는 Serivexa 를 쓰는 모듈이 없다 (cmake/NexorytaModuleGraph.cmake). 잠금 파일에 버전 · SHA-256 을 고정해 두고,
+# v0.2.0 에는 Serivexa 를 쓰는 모듈이 없다 (cmake/NexorytaModuleGraph.cmake). 잠금 파일에 버전 · SHA-256 을 고정해 두고,
 # NEXORYTA_WITH_SERIVEXA=ON 이면 같은 잠금 파일로 패키지를 받아 연결 가능 여부를 확인한다 (상위 Codec 모듈 준비 — v0.6).
-option(NEXORYTA_WITH_SERIVEXA "Resolve the optional Serivexa SDK from the lock file (no v0.1 module uses it yet)" OFF)
+option(NEXORYTA_WITH_SERIVEXA "Resolve the optional Serivexa SDK from the lock file (no v0.2 module uses it yet)" OFF)
 if(NEXORYTA_WITH_SERIVEXA)
     include(cmake/SerivexaDependency.cmake)
     serivexa_dependency(MODE PACKAGE LOCKFILE "${NEXORYTA_LOCKFILE}" COMPONENTS Binary Json)
