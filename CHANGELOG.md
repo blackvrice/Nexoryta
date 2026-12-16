@@ -3,6 +3,26 @@
 형식: [Keep a Changelog](https://keepachangelog.com/) · 버전: [SemVer](https://semver.org/). 0.x 동안 마이너 버전은 ABI 를
 바꿀 수 있다 (인라인 네임스페이스 `abi_v0_1`, `abi_v0_2`, `abi_v0_3`).
 
+## [0.3.0] — 2026-12-16
+
+고성능 네트워크 I/O 백엔드 및 전송/버퍼/시뮬레이션/진단 최적화 릴리스.
+
+### Added
+- **플랫폼별 고성능 EventLoop 백엔드**:
+  - Windows `IOCP` (`CreateIoCompletionPort`, `GetQueuedCompletionStatusEx`, `PostQueuedCompletionStatus` wakeUp, `WSAEventSelect`/`RegisterWaitForSingleObject` 브리지 — `Auto` 기본 백엔드).
+  - Linux `epoll` + `eventfd` (`src/eventloop/linux/EpollBackend.cpp`, Linux 환경 컴파일/실행 미검증).
+  - macOS/BSD `kqueue` + `EVFILT_USER` (`src/eventloop/macos/KqueueBackend.cpp`, macOS 환경 컴파일/실행 미검증).
+  - 이식 가능한 `Poll` 백엔드 폴백 유지.
+- **멀티코어 처리 (`EventLoopGroup`)**: 다중 IO 워커 스레드, `ConnectionId` 기반 Connection Affinity, Axiontela `JobSystem` CPU 작업 오프로딩.
+- **고성능 버퍼 & Backpressure (`BufferPoolOptimized.hpp`)**: `SharedBuffer` (복사 없는 슬라이스), `BufferChain` (Scatter/Gather), `TieredBufferPool` (용량 클래스 + 전역 메모리 예산), `BackpressureController` (High/Low watermark 히스테리시스), `BoundedMessageQueue` (`OverflowPolicy`, 신뢰 채널 폐기 금지 검증).
+- **Packet Pacing & Congestion Control (`Pacing.hpp`)**: `TokenBucketPacer`, `CongestionEstimator` (RFC 6298 SRTT/RTTVAR/RTO + AIMD 적응형 송신 속도, 기존 ENet 기본 동작 유지).
+- **Diagnostics 확장**: `LatencySummary` (P50/P95/P99/P99.9), `NetworkRuntimeMetrics`, `formatRuntimeMetricsJson()`, Axiontela `Profiling` 연동.
+
+### Changed
+- **CRC-32 가속**: Slicing-by-8 알고리즘 적용 (IEEE 802.3 다항식 `0xEDB88320` 비트 단위 100% 호환, 744.7 MB/s → 2488.7 MB/s, 3.34x 향상).
+- **SimulatedTransport 최적화**: 대기열을 `std::deque` 선형 삽입에서 `std::vector` 최소 힙(`O(log N)`)으로 교체 (기존 Genesyra 결정론 순서 100% 유지, 0.38 M → 3.26 M msg/s, 8.58x 향상).
+- ABI 인라인 네임스페이스 `abi_v0_2` → `abi_v0_3`.
+
 ## [0.2.0] — 2026-12-16
 
 범용 네트워크 SDK 업그레이드 (Axiontela 0.3.0 / 선택적 Serivexa 0.2.0 연동).

@@ -87,3 +87,23 @@ TEST_CASE("Metrics: line and JSON formatting contain the fields") {
     CHECK(json.find("\"rttMs\"") != std::string::npos);
     CHECK(json.find("\"jitterMs\"") != std::string::npos);
 }
+
+TEST_CASE("Diagnostics: LatencySummary and NetworkRuntimeMetrics JSON") {
+    LatencyHistogram h;
+    for (int i = 1; i <= 100; ++i) {
+        h.add(static_cast<f64>(i));
+    }
+    const auto summary = LatencySummary::fromHistogram(h);
+    CHECK(summary.samples == 100);
+    CHECK(summary.p50Ms <= summary.p95Ms);
+    CHECK(summary.p95Ms <= summary.p99Ms);
+    CHECK(summary.p99Ms <= summary.p999Ms);
+
+    NetworkRuntimeMetrics rm;
+    rm.activeConnections = 128;
+    rm.queueDepth = 16;
+    rm.ioCompletionLatency = summary;
+    const std::string json = formatRuntimeMetricsJson(rm);
+    CHECK(json.find("\"activeConnections\":128") != std::string::npos);
+    CHECK(json.find("\"p999\":") != std::string::npos);
+}

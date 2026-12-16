@@ -7,18 +7,25 @@ namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
 
 namespace {
 
-constexpr std::array<u32, 256> makeCrcTable() noexcept {
-    std::array<u32, 256> t{};
+// Slicing-by-8 CRC-32 테이블 (IEEE 802.3, 다항식 0xEDB88320, 반사, 초기 0xFFFFFFFF, 끝 XOR 0xFFFFFFFF)
+// 기존 1바이트 테이블 룩업과 비트 단위 100% 동일한 결과를 내면서 처리량을 수 배 가속한다.
+constexpr std::array<std::array<u32, 256>, 8> makeCrcTables() noexcept {
+    std::array<std::array<u32, 256>, 8> t{};
     for (u32 i = 0; i < 256; ++i) {
         u32 c = i;
         for (int k = 0; k < 8; ++k) {
             c = (c & 1u) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
         }
-        t[i] = c;
+        t[0][i] = c;
+    }
+    for (usize slice = 1; slice < 8; ++slice) {
+        for (u32 i = 0; i < 256; ++i) {
+            t[slice][i] = (t[slice - 1][i] >> 8) ^ t[0][t[slice - 1][i] & 0xFFu];
+        }
     }
     return t;
 }
-constexpr std::array<u32, 256> kCrcTable = makeCrcTable();
+constexpr std::array<std::array<u32, 256>, 8> kCrcTables = makeCrcTables();
 
 auto malformed(std::string message) {
     return makeNetworkError(NetworkErrorCode::MalformedPacket, std::move(message));
@@ -28,8 +35,25 @@ auto malformed(std::string message) {
 
 u32 crc32(std::span<const u8> data, u32 previous) noexcept {
     u32 c = previous ^ 0xFFFFFFFFu;
-    for (const u8 b : data) {
-        c = kCrcTable[(c ^ b) & 0xFFu] ^ (c >> 8);
+    const u8* p = data.data();
+    usize n = data.size();
+
+    // 8바이트씩 Slicing-by-8 처리
+    while (n >= 8) {
+        const u32 lo = static_cast<u32>(p[0]) | (static_cast<u32>(p[1]) << 8) | (static_cast<u32>(p[2]) << 16) |
+                       (static_cast<u32>(p[3]) << 24);
+        const u32 hi = static_cast<u32>(p[4]) | (static_cast<u32>(p[5]) << 8) | (static_cast<u32>(p[6]) << 16) |
+                       (static_cast<u32>(p[7]) << 24);
+        const u32 one = c ^ lo;
+        c = kCrcTables[7][one & 0xFFu] ^ kCrcTables[6][(one >> 8) & 0xFFu] ^ kCrcTables[5][(one >> 16) & 0xFFu] ^
+            kCrcTables[4][(one >> 24) & 0xFFu] ^ kCrcTables[3][hi & 0xFFu] ^ kCrcTables[2][(hi >> 8) & 0xFFu] ^
+            kCrcTables[1][(hi >> 16) & 0xFFu] ^ kCrcTables[0][(hi >> 24) & 0xFFu];
+        p += 8;
+        n -= 8;
+    }
+    while (n > 0) {
+        c = kCrcTables[0][(c ^ *p++) & 0xFFu] ^ (c >> 8);
+        --n;
     }
     return c ^ 0xFFFFFFFFu;
 }

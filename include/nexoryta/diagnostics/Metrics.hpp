@@ -103,8 +103,46 @@ struct ConnectionMetrics {
     usize receiveQueueBytes = 0;
 };
 
+// 지연 백분위 요약 (P50 / P95 / P99 / P99.9)
+struct LatencySummary {
+    f64 p50Ms = 0;
+    f64 p95Ms = 0;
+    f64 p99Ms = 0;
+    f64 p999Ms = 0;
+    f64 maxMs = 0;
+    u64 samples = 0;
+
+    [[nodiscard]] static LatencySummary fromHistogram(const LatencyHistogram& h) noexcept {
+        return LatencySummary{
+            .p50Ms = h.percentile(50.0),
+            .p95Ms = h.percentile(95.0),
+            .p99Ms = h.percentile(99.0),
+            .p999Ms = h.percentile(99.9),
+            .maxMs = h.max(),
+            .samples = h.count(),
+        };
+    }
+};
+
+// 런타임 전체 네트워크 진단 스냅샷 (v0.3.0 — 민감 정보 · 메시지 본문 포함 금지)
+struct NetworkRuntimeMetrics {
+    u64 activeConnections = 0;
+    u64 connectionErrors = 0;
+    u64 reconnectionCount = 0;
+    usize queueDepth = 0;
+    usize bufferPoolInUseBytes = 0;
+    usize memoryUsageBytes = 0;
+    u64 allocationCount = 0;
+    f64 sendRateBytesPerSec = 0;
+    f64 receiveRateBytesPerSec = 0;
+    f64 workerUtilization = 0; // 0 ~ 1
+    LatencySummary ioCompletionLatency{};
+    LatencySummary eventLoopLatency{};
+};
+
 // 사람이 읽는 한 줄 · 기계가 읽는 JSON 한 객체 (Serivexa 없이 — Diagnostics 는 직렬화 SDK 에 의존하지 않는다)
 [[nodiscard]] std::string formatMetricsLine(const ConnectionMetrics& m);
 [[nodiscard]] std::string formatMetricsJson(const ConnectionMetrics& m);
+[[nodiscard]] std::string formatRuntimeMetricsJson(const NetworkRuntimeMetrics& m);
 
 } // namespace nexoryta

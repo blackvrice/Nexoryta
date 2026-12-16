@@ -2,6 +2,7 @@
 
 #include "eventloop/common/EventLoopBackend.hpp"
 
+#include <axiontela/profiling/Profiler.hpp>
 #include <axiontela/threading/ConcurrentQueue.hpp>
 
 #include <algorithm>
@@ -139,8 +140,20 @@ EventLoop::~EventLoop() {
 
 NetworkResult<std::unique_ptr<EventLoop>> EventLoop::create(EventLoopOptions options) {
     std::unique_ptr<detail::IEventLoopBackend> backend;
-    switch (options.backend) {
-    case EventLoopBackendKind::Auto:
+    EventLoopBackendKind chosen = options.backend;
+    if (chosen == EventLoopBackendKind::Auto) {
+#if defined(_WIN32)
+        chosen = EventLoopBackendKind::Iocp;
+#elif defined(__linux__)
+        chosen = EventLoopBackendKind::Epoll;
+#elif defined(__APPLE__)
+        chosen = EventLoopBackendKind::Kqueue;
+#else
+        chosen = EventLoopBackendKind::Poll;
+#endif
+    }
+
+    switch (chosen) {
     case EventLoopBackendKind::Poll: {
         auto r = detail::createPollBackend();
         if (!r) {
@@ -150,10 +163,46 @@ NetworkResult<std::unique_ptr<EventLoop>> EventLoop::create(EventLoopOptions opt
         break;
     }
     case EventLoopBackendKind::Iocp:
+#if defined(_WIN32)
+    {
+        auto r = detail::createIocpBackend();
+        if (!r) {
+            return std::unexpected(r.error());
+        }
+        backend = std::move(*r);
+        break;
+    }
+#else
+        return makeNetworkError(NetworkErrorCode::Unsupported, "IOCP backend is only available on Windows");
+#endif
     case EventLoopBackendKind::Epoll:
+#if defined(__linux__)
+    {
+        auto r = detail::createEpollBackend();
+        if (!r) {
+            return std::unexpected(r.error());
+        }
+        backend = std::move(*r);
+        break;
+    }
+#else
+        return makeNetworkError(NetworkErrorCode::Unsupported, "epoll backend is only available on Linux");
+#endif
     case EventLoopBackendKind::Kqueue:
-        return makeNetworkError(NetworkErrorCode::Unsupported,
-                                "OS-specific high-performance EventLoop backend is planned for v0.3.0");
+#if defined(__APPLE__)
+    {
+        auto r = detail::createKqueueBackend();
+        if (!r) {
+            return std::unexpected(r.error());
+        }
+        backend = std::move(*r);
+        break;
+    }
+#else
+        return makeNetworkError(NetworkErrorCode::Unsupported, "kqueue backend is only available on macOS/BSD");
+#endif
+    case EventLoopBackendKind::Auto:
+        break;
     }
 
     auto impl = std::make_unique<Impl>(options, std::move(backend));

@@ -112,3 +112,65 @@ TEST_CASE("Buffer: gather concatenates pieces within the limit") {
     CHECK_FALSE(gather(pieces, small).has_value());
     CHECK(small.empty());
 }
+
+#include <nexoryta/buffer/BufferPoolOptimized.hpp>
+
+TEST_CASE("Buffer: SharedBuffer slice, BufferChain and TieredBufferPool") {
+    auto sb = SharedBuffer::copyFrom(asBytes("hello world"));
+    CHECK(sb.size() == 11);
+    auto sub = sb.slice(6, 5);
+    REQUIRE(sub);
+    CHECK(sub->size() == 5);
+    CHECK(sb.useCount() == 2); // 복사 없이 공유
+
+    BufferChain chain;
+    chain.append(SharedBuffer::copyFrom(asBytes("abc")));
+    chain.append(SharedBuffer::copyFrom(asBytes("defgh")));
+    CHECK(chain.totalBytes() == 8);
+    CHECK(chain.segmentCount() == 2);
+    REQUIRE(chain.consume(4));
+    CHECK(chain.totalBytes() == 4);
+    CHECK(chain.segmentCount() == 1);
+
+    TieredBufferPool pool(16 * 1024);
+    auto b1 = pool.acquire(100);
+    REQUIRE(b1);
+    CHECK(b1->capacity() == 256);
+    pool.release(std::move(*b1));
+    auto b2 = pool.acquire(100);
+    REQUIRE(b2);
+    CHECK(pool.stats().poolHits == 1);
+    pool.release(std::move(*b2));
+
+    // 예산 초과 거부
+    auto tooBig = pool.acquire(32 * 1024);
+    REQUIRE_FALSE(tooBig);
+    CHECK(tooBig.error().code == NetworkErrorCode::ResourceLimitExceeded);
+}
+
+TEST_CASE("Buffer: BackpressureController hysteresis and BoundedMessageQueue overflow policies") {
+    WatermarkConfig cfg{.highWatermarkBytes = 100, .lowWatermarkBytes = 40, .maxQueueBytes = 120, .maxQueueMessages = 4};
+    REQUIRE(cfg.validate());
+
+    // 신뢰 채널에 DropNewest / DropOldest 금지
+    CHECK_FALSE(validateOverflowPolicy(OverflowPolicy::DropNewest, true));
+    CHECK_FALSE(validateOverflowPolicy(OverflowPolicy::DropOldest, true));
+    CHECK(validateOverflowPolicy(OverflowPolicy::Reject, true));
+    CHECK(validateOverflowPolicy(OverflowPolicy::DropOldest, false));
+
+    BoundedMessageQueue q(cfg, OverflowPolicy::DropOldest, false);
+    std::vector<std::byte> chunk(50, std::byte{1});
+    REQUIRE(q.push(SharedBuffer::copyFrom(chunk)));
+    CHECK_FALSE(q.isReadSuspended());
+    REQUIRE(q.push(SharedBuffer::copyFrom(chunk))); // 100 >= highWatermark
+    CHECK(q.isReadSuspended());
+    // 3번째 (150 > 120) -> DropOldest 로 1개 폐기 후 삽입
+    REQUIRE(q.push(SharedBuffer::copyFrom(chunk)));
+    CHECK(q.droppedCount() == 1);
+
+    SharedBuffer out;
+    REQUIRE(q.pop(out)); // 남은 50 > lowWatermark(40) -> 아직 중단 유지
+    CHECK(q.isReadSuspended());
+    REQUIRE(q.pop(out)); // 남은 0 <= lowWatermark(40) -> 읽기 재개
+    CHECK_FALSE(q.isReadSuspended());
+}

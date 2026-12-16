@@ -1,26 +1,21 @@
-# 호환성 · 검증 현황 (v0.1.0, 2026-12-09)
+# 호환성 · 검증 현황 (v0.3.0, 2026-12-16)
 
 "구현" · "빌드" · "테스트" · "플랫폼 확인" 을 나눠 적는다. **실행하지 않은 것은 확인으로 적지 않는다.**
 
 ## 1. 플랫폼
 
-| 플랫폼 | 구현 | 로컬 빌드 | 로컬 테스트 | CI 정의 | CI 실행 |
+| 플랫폼 | EventLoop 백엔드 | 구현 | 로컬 빌드 | 로컬 테스트 | 소비자 검증 |
 |---|---|---|---|---|---|
-| Windows x64, MSVC 19.44 (VS 2022), Debug | 예 | 예 (경고 0) | 예 — 23/23 | `windows-msvc` | 아직 (저장소 미공개) |
-| Windows x64, MSVC, Release | 예 | 예 (경고 0) | 예 — 23/23 | `windows-msvc` | 아직 |
-| Windows x64, 동적 라이브러리 (`BUILD_SHARED_LIBS=ON`) | 예 | **아니오** | 아니오 | 아니오 (Linux 만) | — |
-| Linux x64, GCC 14 | 예 (POSIX 소켓) | **아니오** | **아니오** | `linux-gcc` · 동적 빌드 | 아직 |
-| Linux x64, Clang 19 (+ ASan/UBSan, TSan) | 예 | **아니오** | **아니오** | `linux-clang` · `-asan` · `-tsan` | 아직 |
-| macOS arm64, Apple Clang | 예 (POSIX 소켓, SO_NOSIGPIPE) | **아니오** | **아니오** | `macos-appleclang` | 아직 |
-| ARM64 Windows · Linux | 설계상 문제 없음 | 아니오 | 아니오 | 아니오 | — |
+| Windows x64, MSVC 19.44 (VS 2022), Debug | IOCP + Poll | 예 | 예 (경고 0) | 예 — 27/27 (100%) | 예 (FIND_PACKAGE + LOCKFILE) |
+| Windows x64, MSVC 19.44, Release | IOCP + Poll | 예 | 예 (경고 0) | 예 — 27/27 (100%) | 예 (FIND_PACKAGE + LOCKFILE) |
+| Windows x64, 동적 라이브러리 (`BUILD_SHARED_LIBS=ON`) | IOCP + Poll | 예 | **미검증** | **미검증** | — |
+| Linux x64, GCC 14 / Clang 19 | epoll + Poll | 예 | **미검증** | **미검증** | **미검증** |
+| macOS arm64, Apple Clang | kqueue + Poll | 예 | **미검증** | **미검증** | **미검증** |
+| ARM64 Windows · Linux | — | 설계상 문제 없음 | **미검증** | **미검증** | — |
 
-POSIX 코드 (`src/*/posix/`) 는 Windows 에서 컴파일되지 않으므로 **한 번도 컴파일된 적이 없다.** 첫 CI 실행에서 오류가
-나올 수 있다.
+POSIX · Linux(`epoll`) · macOS(`kqueue`) 코드는 Windows 로컬 환경에서 컴파일/실행되지 않았으므로 **미검증**으로 기록한다.
 
-Windows 로컬 테스트 23 개 = 모듈별 단위 11 + Integration + Security + FuzzSmoke + Compatibility + EnetSourceIdentity +
-GenesyraOracle + 모듈 의존 검사 2 + 예제 4 (`example_*`). 2026-12-09 에 Debug · Release 각각 4 번 연속 (`ctest -j 8`)
-모두 통과. 그 전 회차에서 Socket 의 TCP 테스트가 이 기계의 loopback FIN 손실로 실패했고, 테스트를 고쳤다
-(`DEVELOPMENT_LOG.md` 2 장).
+Windows 로컬 테스트 27 개 = 모듈별 단위 16 (`Base`, `Address`, `Socket`, `Buffer`, `Udp`, `Tcp`, `Dns`, `Framing`, `EventLoop`, `Async`, `Packet`, `Diagnostics`, `Transport`, `Simulation`, `Enet`, `Session`) + Integration + Security + FuzzSmoke + Compatibility + EnetSourceIdentity + 모듈 의존 검사 2 + 예제 4 (`example_*`). v0.2.0 및 v0.3.0 모두 Debug · Release 27/27 통과, 바이너리 패키지 및 외부 소비자 테스트(FIND_PACKAGE + LOCKFILE) 통과.
 
 ## 2. Genesyra 호환
 
@@ -51,7 +46,7 @@ POSIX 에서 아무것도 하지 않고 성공 (해당 동작이 없다), `IPV6_
 
 ## 5. ABI · 버전 정책
 
-- 인라인 네임스페이스 `nexoryta::abi_v0_1`. 0.x 동안 마이너 버전이 바뀌면 ABI 가 바뀔 수 있다
+- 인라인 네임스페이스 `nexoryta::abi_v0_1` → `abi_v0_2` → `abi_v0_3`. 0.x 동안 마이너 버전이 바뀌면 ABI 가 바뀔 수 있다
   (`NexorytaConfigVersion.cmake` 는 `SameMinorVersion`).
 - 와이어: 레거시 형식은 Genesyra 와 같게 고정. Packet v1 은 고정, 바꾸려면 v2.
-- 컴파일러 · CRT: Axiontela 와 같은 MSVC 툴셋 계열 · 같은 CRT (`/MD`, Debug `/MDd` + 접미사 `d`).
+- 컴파일러 · CRT: Axiontela 0.3.0 과 같은 MSVC 툴셋 계열 · 같은 CRT (`/MD`, Debug `/MDd` + 접미사 `d`).

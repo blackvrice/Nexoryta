@@ -177,4 +177,18 @@ std::string formatMetricsJson(const ConnectionMetrics& m) {
                        m.retransmissions, m.sendQueueBytes, m.receiveQueueBytes);
 }
 
+std::string formatRuntimeMetricsJson(const NetworkRuntimeMetrics& m) {
+    return std::format(
+        "{{\"activeConnections\":{},\"connectionErrors\":{},\"reconnectionCount\":{},\"queueDepth\":{},"
+        "\"bufferPoolInUseBytes\":{},\"memoryUsageBytes\":{},\"allocationCount\":{},\"sendRateBps\":{:.1f},"
+        "\"receiveRateBps\":{:.1f},\"workerUtilization\":{:.4f},"
+        "\"ioLatencyMs\":{{\"p50\":{:.3f},\"p95\":{:.3f},\"p99\":{:.3f},\"p999\":{:.3f}}},"
+        "\"eventLoopLatencyMs\":{{\"p50\":{:.3f},\"p95\":{:.3f},\"p99\":{:.3f},\"p999\":{:.3f}}}}}",
+        m.activeConnections, m.connectionErrors, m.reconnectionCount, m.queueDepth, m.bufferPoolInUseBytes,
+        m.memoryUsageBytes, m.allocationCount, m.sendRateBytesPerSec, m.receiveRateBytesPerSec, m.workerUtilization,
+        m.ioCompletionLatency.p50Ms, m.ioCompletionLatency.p95Ms, m.ioCompletionLatency.p99Ms,
+        m.ioCompletionLatency.p999Ms, m.eventLoopLatency.p50Ms, m.eventLoopLatency.p95Ms, m.eventLoopLatency.p99Ms,
+        m.eventLoopLatency.p999Ms);
+}
+
 } // namespace nexoryta

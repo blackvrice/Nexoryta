@@ -36,4 +36,12 @@ public:
 
 [[nodiscard]] NetworkResult<std::unique_ptr<IEventLoopBackend>> createPollBackend();
 
+#if defined(_WIN32)
+[[nodiscard]] NetworkResult<std::unique_ptr<IEventLoopBackend>> createIocpBackend();
+#elif defined(__linux__)
+[[nodiscard]] NetworkResult<std::unique_ptr<IEventLoopBackend>> createEpollBackend();
+#elif defined(__APPLE__)
+[[nodiscard]] NetworkResult<std::unique_ptr<IEventLoopBackend>> createKqueueBackend();
+#endif
+
 } // namespace nexoryta::detail

@@ -18,15 +18,19 @@
 | Windows 바이너리 패키징 | ✅ | 로컬 생성 · 소비자 검증. GitHub Release 는 저장소 공개 뒤 |
 | Linux · macOS | 🔶 | 코드 · CI 정의만. 실행 확인은 v0.8 목표 (CI 가 먼저 돌면 그때 갱신) |
 
-## v0.2.0 — 범용 Socket 통신
+## v0.2.0 — 범용 Socket 통신 (완료)
 
-⬜ TCP 전송 (`Nexoryta::Tcp`) · Framing (길이 접두 · 구분자) · DNS (비동기 해석, 시간 제한) · IPv6 지원 강화 (ENet 밖의
-IPv6 전송, 듀얼 스택 서버) · EventLoop · 비동기 I/O · 작업 취소 토큰 · 연결 관리 개선 (재접속 · 백오프).
+✅ Axiontela 0.3.0 연동 · Serivexa 0.2.0 선택적 의존 검증 · TCP 전송 (`Nexoryta::Tcp`) · Framing (`Nexoryta::Framing`:
+길이 접두 · 고정 크기 · 구분자 · 헤더 기반) · DNS (`Nexoryta::Dns`: 동기/비동기 해석, 시간 제한, 취소) · IPv6 듀얼 스택
+강화 · 기본 EventLoop (`Nexoryta::EventLoop`, Poll 백엔드) · 비동기 I/O (`Nexoryta::Async`) · 작업 취소 토큰
+(`CancellationSource`/`Token`/`Deadline`) · 연결 관리 개선 (`ReconnectPolicy` · `HeartbeatTracker` · `ConnectionRegistry`).
 
-## v0.3.0 — 고성능 실시간 통신
+## v0.3.0 — 고성능 실시간 통신 (현재)
 
-⬜ IOCP · epoll · kqueue 백엔드 · Packet Pacing · Congestion Control · Buffer Pool 최적화 (전송 이벤트를 풀 버퍼로,
-SimulatedTransport 대기열을 힙으로) · CRC-32 가속 · 부하 및 성능 벤치마크 자동화.
+✅ Windows IOCP 백엔드 (로컬 검증) · 🔶 Linux epoll · macOS kqueue 백엔드 (구현 완료, 해당 OS 실행 미검증) ·
+✅ 멀티코어 `EventLoopGroup` + Axiontela `JobSystem` 오프로딩 · ✅ `SharedBuffer`/`BufferChain`/`TieredBufferPool` ·
+✅ `BackpressureController`/`BoundedMessageQueue` · ✅ `TokenBucketPacer` · `CongestionEstimator` ·
+✅ Slicing-by-8 CRC-32 가속 (3.34x) · ✅ `SimulatedTransport` 최소 힙 최적화 (8.58x) · ✅ `NetworkRuntimeMetrics` + Profiling.
 
 ## v0.4.0 — 보안 통신
 

@@ -80,3 +80,49 @@ TEST_CASE("EventLoop: dispatches socket readable event on UDP loopback") {
 
     CHECK(gotReadable);
 }
+
+#include <nexoryta/eventloop/EventLoopGroup.hpp>
+
+TEST_CASE("EventLoop: default Auto backend selects OS high-perf backend on Windows") {
+    auto loopRes = EventLoop::create();
+    REQUIRE(loopRes);
+#if defined(_WIN32)
+    CHECK((*loopRes)->backendKind() == EventLoopBackendKind::Iocp);
+    CHECK((*loopRes)->backendName() == "IOCP");
+#elif defined(__linux__)
+    CHECK((*loopRes)->backendKind() == EventLoopBackendKind::Epoll);
+#elif defined(__APPLE__)
+    CHECK((*loopRes)->backendKind() == EventLoopBackendKind::Kqueue);
+#endif
+}
+
+TEST_CASE("EventLoopGroup: multi-core IO workers, connection affinity and CPU job offload") {
+    auto groupRes = EventLoopGroup::create({.ioWorkerCount = 4, .cpuWorkerCount = 2});
+    REQUIRE(groupRes);
+    auto& group = **groupRes;
+    CHECK(group.workerCount() == 4);
+    REQUIRE(group.start());
+
+    // Connection Affinity: 같은 ConnectionId 는 항상 같은 EventLoop
+    const ConnectionId c1{42};
+    CHECK(&group.loopFor(c1) == &group.loopFor(c1));
+
+    std::atomic<int> ioDone{0};
+    std::atomic<int> cpuDone{0};
+
+    for (int i = 0; i < 40; ++i) {
+        group.nextLoop().post([&] { ioDone.fetch_add(1, std::memory_order_relaxed); });
+    }
+    for (int i = 0; i < 20; ++i) {
+        group.dispatchCpuTask([&] { cpuDone.fetch_add(1, std::memory_order_relaxed); });
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + 3s;
+    while ((ioDone.load() < 40 || cpuDone.load() < 20) && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(2ms);
+    }
+    group.stop();
+
+    CHECK(ioDone.load() == 40);
+    CHECK(cpuDone.load() == 20);
+}

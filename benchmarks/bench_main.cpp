@@ -1,10 +1,14 @@
 // 기본 벤치마크: 패킷 인코드/디코드, CRC-32, 버퍼 풀, 루프백 전송 처리량, 흉내 링크, UDP localhost 왕복, ENet localhost 왕복.
 // 사용: nexoryta_bench [빠르게 = quick]. Release 빌드에서 잰다. 값은 기계 · 부하에 따라 달라진다 — 비교용 기준선.
 #include <nexoryta/buffer/Buffer.hpp>
+#include <nexoryta/buffer/BufferPoolOptimized.hpp>
 #include <nexoryta/diagnostics/Metrics.hpp>
 #include <nexoryta/enet/EnetTransport.hpp>
+#include <nexoryta/eventloop/EventLoop.hpp>
+#include <nexoryta/framing/Framing.hpp>
 #include <nexoryta/packet/Packet.hpp>
 #include <nexoryta/simulation/SimulatedTransport.hpp>
+#include <nexoryta/tcp/Tcp.hpp>
 #include <nexoryta/transport/LoopbackTransport.hpp>
 #include <nexoryta/udp/UdpSocket.hpp>
 
@@ -215,6 +219,141 @@ void benchEnet(int n) {
            "p99 " + std::to_string(static_cast<int>(h.percentile(99) * 1000)) + " us (busy poll)");
 }
 
+void benchTieredPool(u64 n) {
+    TieredBufferPool pool(16u << 20);
+    auto t0 = Clock::now();
+    for (u64 i = 0; i < n; ++i) {
+        auto b = pool.acquire(1024);
+        if (b) {
+            g_sink += b->capacity();
+            pool.release(std::move(*b));
+        }
+    }
+    report("tiered pool (1KB) acq+rel", n / seconds(t0, Clock::now()) / 1e6, "M op/s");
+}
+
+void benchFraming(u64 n) {
+    LengthPrefixedFramer framer(LengthPrefixFormat::U32BE);
+    std::vector<std::byte> payload(256, std::byte{0x42});
+    ByteBuffer wire(usize{64} << 20);
+    std::vector<std::byte> out;
+    auto t0 = Clock::now();
+    for (u64 i = 0; i < n; ++i) {
+        wire.clear();
+        (void)framer.encode(payload, wire);
+        (void)framer.tryDecode(wire, out);
+        g_sink += out.size();
+    }
+    report("framing u32be enc+dec (256 B)", n / seconds(t0, Clock::now()) / 1e6, "M msg/s");
+}
+
+void benchTcpThroughput(usize chunkSize, usize totalBytes) {
+    auto listener = TcpListener::bind(Endpoint::loopbackIPv4(0));
+    if (!listener) {
+        std::printf("tcp: bind failed\n");
+        return;
+    }
+    const auto addr = *listener->localEndpoint();
+    auto client = TcpSocket::connect(addr);
+    auto acc = listener->accept(3000ms);
+    if (!client || !acc) {
+        std::printf("tcp: connect/accept failed\n");
+        return;
+    }
+    std::thread reader([&] {
+        std::vector<std::byte> buf(chunkSize);
+        usize got = 0;
+        while (got < totalBytes) {
+            auto r = acc->connection.receive(buf);
+            if (!r || *r == 0) {
+                break;
+            }
+            got += *r;
+        }
+        g_sink += got;
+    });
+    std::vector<std::byte> chunk(chunkSize, std::byte{0x5A});
+    auto t0 = Clock::now();
+    usize sent = 0;
+    while (sent < totalBytes) {
+        const usize toSend = std::min(chunkSize, totalBytes - sent);
+        if (!client->sendAll(std::span<const std::byte>(chunk.data(), toSend))) {
+            break;
+        }
+        sent += toSend;
+    }
+    reader.join();
+    const double s = seconds(t0, Clock::now());
+    const std::string label = "tcp loopback (" + std::to_string(chunkSize / 1024) + " KB chunks)";
+    report(label.c_str(), (static_cast<double>(sent) / (1024.0 * 1024.0)) / s, "MB/s");
+}
+
+void benchEventLoopWakeup(int n) {
+    auto loopRes = EventLoop::create();
+    if (!loopRes) {
+        return;
+    }
+    auto& loop = **loopRes;
+    LatencyHistogram h;
+    std::atomic<int> remaining{n};
+    std::atomic<i64> sentNs{0};
+    std::thread runner([&] { loop.run(); });
+    while (!loop.isRunning()) {
+        std::this_thread::yield();
+    }
+    for (int i = 0; i < n; ++i) {
+        std::atomic<bool> done{false};
+        const auto t0 = Clock::now();
+        loop.post([&] {
+            const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+            h.add(ms);
+            done.store(true, std::memory_order_release);
+        });
+        while (!done.load(std::memory_order_acquire)) {
+            std::this_thread::yield();
+        }
+    }
+    loop.stop();
+    runner.join();
+    (void)remaining;
+    (void)sentNs;
+    const std::string label = std::string("eventloop wakeup (") + std::string(loop.backendName()) + ") p50";
+    report(label.c_str(), h.percentile(50) * 1000, "us",
+           "p99 " + std::to_string(static_cast<int>(h.percentile(99) * 1000)) + " us");
+}
+
+void benchConcurrentConnections(int count) {
+    auto listener = TcpListener::bind(Endpoint::loopbackIPv4(0), 256);
+    if (!listener) {
+        return;
+    }
+    const auto addr = *listener->localEndpoint();
+    std::vector<TcpSocket> serverConns;
+    serverConns.reserve(static_cast<usize>(count));
+    std::thread acceptor([&] {
+        for (int i = 0; i < count; ++i) {
+            auto acc = listener->accept(5000ms);
+            if (!acc) {
+                break;
+            }
+            serverConns.push_back(std::move(acc->connection));
+        }
+    });
+    std::vector<TcpSocket> clientConns;
+    clientConns.reserve(static_cast<usize>(count));
+    auto t0 = Clock::now();
+    for (int i = 0; i < count; ++i) {
+        auto c = TcpSocket::connect(addr);
+        if (c) {
+            clientConns.push_back(std::move(*c));
+        }
+    }
+    acceptor.join();
+    const double s = seconds(t0, Clock::now());
+    report("tcp concurrent connect/accept", static_cast<double>(serverConns.size()) / s, "conn/s",
+           std::to_string(serverConns.size()) + "/" + std::to_string(count) + " active");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -224,8 +363,14 @@ int main(int argc, char** argv) {
     benchPacket(100'000 * scale);
     benchCrc(64 * scale);
     benchPool(1'000'000 * scale);
+    benchTieredPool(200'000 * scale);
+    benchFraming(200'000 * scale);
     benchLoopback(200'000 * scale);
     benchSimulated(200'000 * scale);
+    benchTcpThroughput(4096, 16u * 1024 * 1024);
+    benchTcpThroughput(65536, 32u * 1024 * 1024);
+    benchEventLoopWakeup(static_cast<int>(500 * scale));
+    benchConcurrentConnections(quick ? 100 : 500);
     benchUdpRoundTrip(static_cast<int>(200 * scale));
     benchEnet(static_cast<int>(100 * scale));
     return g_sink == 0xFFFFFFFFFFFFFFFFull ? 1 : 0;

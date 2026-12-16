@@ -1,9 +1,9 @@
-# 의존성 (v0.1.0)
+# 의존성 (v0.3.0)
 
 | 의존 | 버전 | 필수 | 어디서 | 쓰는 모듈 |
 |---|---|---|---|---|
-| Axiontela | 0.1.0 | 예 | 바이너리 패키지 (잠금 파일) | Base (`Base`), Buffer (`Memory`), Packet (`Serialization`), Simulation (`Random`), Diagnostics |
-| Serivexa | 0.1.0 | 아니오 | 바이너리 패키지 (잠금 파일, `optional: true`) | 없음 (v0.1.0) |
+| Axiontela | 0.3.0 | 예 | 바이너리 패키지 (잠금 파일) | Base (`Base`), Buffer (`Memory`), EventLoop (`Threading`, `Task`, `Profiling`), Packet (`Serialization`), Simulation (`Random`), Session (`Random`), Diagnostics (`Profiling`) |
+| Serivexa | 0.2.0 | 아니오 | 바이너리 패키지 (잠금 파일, `optional: true`) | 없음 (v0.3.0 — `NEXORYTA_WITH_SERIVEXA=ON`으로 Axiontela 0.3.0 ABI 일치 검증) |
 | ENet | 1.3.18 | 예 (Enet 모듈) | `third_party/enet` 에 포함 | Enet |
 | doctest | 2.5.0 | 테스트만 | `tests/third_party/doctest` | 테스트 |
 

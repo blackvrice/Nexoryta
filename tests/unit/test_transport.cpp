@@ -206,3 +206,29 @@ TEST_CASE("loopback: channel and size checks, duplicate listen name") {
     CHECK(client.capabilities().maxMessageSize == 4);
     CHECK_FALSE(client.capabilities().crossProcess);
 }
+
+#include <nexoryta/transport/Pacing.hpp>
+
+TEST_CASE("Transport: TokenBucketPacer rate limiting and CongestionEstimator AIMD") {
+    NetworkTimestamp t0 = NetworkTimestamp::fromMilliseconds(1000.0);
+    TokenBucketPacer pacer({.rateBytesPerSec = 10000.0, .burstBytes = 1000.0}, t0);
+    CHECK(pacer.tryConsume(600, t0));
+    CHECK_FALSE(pacer.tryConsume(600, t0)); // 400 남음
+    const auto avail = pacer.nextAvailableAt(600, t0);
+    CHECK(avail.milliseconds() >= 1020.0); // 200 bytes / 10000 Bps = 20ms
+    CHECK(pacer.tryConsume(600, avail));
+
+    CongestionEstimator cc;
+    cc.onRttSample(20.0);
+    cc.onRttSample(24.0);
+    CHECK(cc.smoothedRttMs() > 19.0);
+    CHECK(cc.retransmissionTimeoutMs() >= 50.0);
+
+    const f64 beforeRate = cc.adaptiveRateBytesPerSec();
+    CHECK(cc.onFeedback(0.0, 10000, 0.1) == CongestionSignal::None);
+    CHECK(cc.adaptiveRateBytesPerSec() > beforeRate);
+    CHECK(cc.onFeedback(0.15, 5000, 0.1) == CongestionSignal::Congested);
+    CHECK(cc.adaptiveRateBytesPerSec() < beforeRate);
+    cc.applyTo(pacer);
+    CHECK(pacer.rateBytesPerSec() == doctest::Approx(cc.adaptiveRateBytesPerSec()));
+}

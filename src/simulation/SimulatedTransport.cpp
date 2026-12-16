@@ -57,8 +57,12 @@ void SimulatedTransport::addOutage(f64 startMs, f64 durationMs) {
 }
 
 void SimulatedTransport::enqueue(Pending p) {
-    const auto pos = std::upper_bound(m_queue.begin(), m_queue.end(), p, earlier<Pending, Pending>);
-    m_queue.insert(pos, std::move(p));
+    // 최소 힙: front() 가 가장 빠른 deliverAt (같으면 가장 작은 order)
+    auto minHeapCmp = [](const Pending& a, const Pending& b) noexcept {
+        return earlier(b, a);
+    };
+    m_queue.push_back(std::move(p));
+    std::push_heap(m_queue.begin(), m_queue.end(), minHeapCmp);
 }
 
 NetworkStatus SimulatedTransport::send(ConnectionId to, ChannelId channel, std::span<const std::byte> data) {
@@ -168,9 +172,13 @@ void SimulatedTransport::disconnect(ConnectionId connection, DisconnectReason re
 void SimulatedTransport::pump() {
     const f64 now = m_now();
     const ChannelLayout& layout = m_inner.channelLayout();
+    auto minHeapCmp = [](const Pending& a, const Pending& b) noexcept {
+        return earlier(b, a);
+    };
     while (!m_queue.empty() && m_queue.front().deliverAt <= now) {
-        Pending p = std::move(m_queue.front());
-        m_queue.pop_front();
+        std::pop_heap(m_queue.begin(), m_queue.end(), minHeapCmp);
+        Pending p = std::move(m_queue.back());
+        m_queue.pop_back();
         if (p.disconnect) {
             m_inner.disconnect(p.connection, p.reason);
             m_links.erase(p.connection);
@@ -199,13 +207,23 @@ void SimulatedTransport::poll(std::vector<TransportEvent>& out) {
     m_inner.flush();
     const usize before = out.size();
     m_inner.poll(out);
+    bool removed = false;
     for (usize i = before; i < out.size(); ++i) {
         if (out[i].type == TransportEvent::Type::Disconnected) {
             // 상대가 끊었다 — 이 연결로 보낼 것은 버린다
             const ConnectionId c = out[i].connection;
-            std::erase_if(m_queue, [c](const Pending& q) { return q.connection == c; });
+            const usize erased = std::erase_if(m_queue, [c](const Pending& q) { return q.connection == c; });
+            if (erased > 0) {
+                removed = true;
+            }
             m_links.erase(c);
         }
+    }
+    if (removed) {
+        auto minHeapCmp = [](const Pending& a, const Pending& b) noexcept {
+            return earlier(b, a);
+        };
+        std::make_heap(m_queue.begin(), m_queue.end(), minHeapCmp);
     }
 }
 

@@ -141,7 +141,7 @@ private:
     u64 m_order = 0;
     f64 m_linkBusyUntil = 0;
     bool m_burstBad = false;
-    std::deque<Pending> m_queue; // deliverAt · order 로 정렬된 채
+    std::vector<Pending> m_queue; // deliverAt · order 기준 최소 힙 (O(log N) 삽입 · 추출)
     std::map<ConnectionId, LinkState> m_links;
     std::vector<Outage> m_outages;
     SimulatedStats m_stats;
