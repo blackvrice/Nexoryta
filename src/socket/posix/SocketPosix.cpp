@@ -144,6 +144,50 @@ NetworkResult<ReceiveFromResult> receiveFromNative(Socket& socket, std::span<std
     return r;
 }
 
+NetworkResult<usize> sendBuffersNative(Socket& socket, std::span<const std::span<const std::byte>> buffers,
+                                       bool timeoutConfigured) {
+    std::vector<iovec> iovs;
+    iovs.reserve(buffers.size());
+    for (const auto& b : buffers) {
+        if (!b.empty()) {
+            iovs.push_back(iovec{const_cast<std::byte*>(b.data()), b.size()});
+        }
+    }
+    if (iovs.empty()) {
+        return usize{0};
+    }
+    msghdr msg{};
+    msg.msg_iov = iovs.data();
+    msg.msg_iovlen = static_cast<decltype(msg.msg_iovlen)>(iovs.size());
+    const ssize_t n = ::sendmsg(toHandle(socket.native()), &msg, sendFlags());
+    if (n < 0) {
+        return ioError("sendmsg", lastSocketError(), timeoutConfigured);
+    }
+    return static_cast<usize>(n);
+}
+
+NetworkResult<usize> receiveBuffersNative(Socket& socket, std::span<const std::span<std::byte>> buffers,
+                                          bool timeoutConfigured) {
+    std::vector<iovec> iovs;
+    iovs.reserve(buffers.size());
+    for (const auto& b : buffers) {
+        if (!b.empty()) {
+            iovs.push_back(iovec{b.data(), b.size()});
+        }
+    }
+    if (iovs.empty()) {
+        return usize{0};
+    }
+    msghdr msg{};
+    msg.msg_iov = iovs.data();
+    msg.msg_iovlen = static_cast<decltype(msg.msg_iovlen)>(iovs.size());
+    const ssize_t n = ::recvmsg(toHandle(socket.native()), &msg, 0);
+    if (n < 0) {
+        return ioError("recvmsg", lastSocketError(), timeoutConfigured);
+    }
+    return static_cast<usize>(n);
+}
+
 NetworkStatus setTimeoutOption(NativeSocket s, int option, std::chrono::milliseconds timeout) {
     if (timeout.count() < 0) {
         return makeNetworkError(NetworkErrorCode::InvalidArgument, "timeout must not be negative");

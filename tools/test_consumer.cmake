@@ -71,7 +71,8 @@ endmacro()
 
 # 2) FIND_PACKAGE
 run("${CMAKE_COMMAND}" -S "${ROOT}/tests/consumer" -B "${build}/find" -G "${GENERATOR}"
-    "-DCMAKE_PREFIX_PATH=${PACKAGE_DIR}\;${AXIONTELA_DIR}")
+    "-DCMAKE_PREFIX_PATH=${PACKAGE_DIR}\;${AXIONTELA_DIR}"
+    "-DNEXORYTA_CONSUMER_VERSION=${version}")
 foreach(config Debug Release)
     run("${CMAKE_COMMAND}" --build "${build}/find" --config ${config})
     run("${CMAKE_CTEST_COMMAND}" --test-dir "${build}/find" -C ${config} --output-on-failure)

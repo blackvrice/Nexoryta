@@ -117,4 +117,41 @@ NetworkStatus UdpSocket::connect(const Endpoint& peer) {
     return m_socket.connect(peer);
 }
 
+NetworkResult<usize> UdpSocket::receive(std::span<std::byte> buffer) {
+    return m_socket.receive(buffer);
+}
+
+NetworkResult<usize> UdpSocket::sendBatch(std::span<const UdpBatchSendEntry> entries) {
+    usize sent = 0;
+    for (const auto& entry : entries) {
+        auto st = sendTo(entry.to, entry.data);
+        if (!st) {
+            if (sent > 0 && st.error().code == NetworkErrorCode::WouldBlock) {
+                return sent;
+            }
+            return std::unexpected(st.error());
+        }
+        ++sent;
+    }
+    return sent;
+}
+
+NetworkResult<usize> UdpSocket::receiveBatch(std::span<UdpBatchReceiveEntry> entries) {
+    usize received = 0;
+    for (auto& entry : entries) {
+        auto r = receiveFrom(entry.buffer);
+        if (!r) {
+            if (received > 0 && r.error().code == NetworkErrorCode::WouldBlock) {
+                return received;
+            }
+            return std::unexpected(r.error());
+        }
+        entry.bytes = r->bytes;
+        entry.from = r->from;
+        entry.truncated = r->truncated;
+        ++received;
+    }
+    return received;
+}
+
 } // namespace nexoryta

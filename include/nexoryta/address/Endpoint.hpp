@@ -29,10 +29,14 @@ struct Endpoint {
     [[nodiscard]] static NetworkResult<Endpoint> parse(std::string_view text);
     [[nodiscard]] static Endpoint anyIPv4(Port port) noexcept { return {IPv4Address::any(), port}; }
     [[nodiscard]] static Endpoint anyIPv6(Port port) noexcept { return {IPv6Address::any(), port}; }
+    // 듀얼 스택 서버 바인드용 ([::]:port). 소켓에서 setIPv6Only(false) 와 함께 사용한다
+    [[nodiscard]] static Endpoint dualStack(Port port) noexcept { return {IPv6Address::any(), port}; }
     [[nodiscard]] static Endpoint loopbackIPv4(Port port) noexcept { return {IPv4Address::loopback(), port}; }
     [[nodiscard]] static Endpoint loopbackIPv6(Port port) noexcept { return {IPv6Address::loopback(), port}; }
 
     [[nodiscard]] AddressFamily family() const noexcept { return address.family(); }
+    // IPv4-mapped IPv6 주소를 IPv4 로 정규화한 Endpoint
+    [[nodiscard]] Endpoint normalized() const noexcept { return {address.unmapped(), port}; }
     // IPv6 는 "[addr]:port"
     [[nodiscard]] std::string toString() const;
 
@@ -63,5 +67,28 @@ private:
 
 // RFC 1123 호스트 이름: 라벨 1 ~ 63 자 (영숫자 · '-', 앞뒤 '-' 금지), 전체 1 ~ 253 자, 끝 '.' 하나 허용
 [[nodiscard]] bool isValidHostname(std::string_view name) noexcept;
+
+// 검증된 호스트 이름 값 타입
+class Hostname {
+public:
+    Hostname() = default;
+    [[nodiscard]] static NetworkResult<Hostname> parse(std::string_view text) {
+        if (!isValidHostname(text)) {
+            return makeNetworkError(NetworkErrorCode::InvalidArgument, "invalid hostname", std::string(text));
+        }
+        return Hostname(std::string(text));
+    }
+
+    [[nodiscard]] std::string_view view() const noexcept { return m_value; }
+    [[nodiscard]] const std::string& toString() const noexcept { return m_value; }
+    [[nodiscard]] bool empty() const noexcept { return m_value.empty(); }
+
+    friend bool operator==(const Hostname&, const Hostname&) = default;
+    friend auto operator<=>(const Hostname&, const Hostname&) = default;
+
+private:
+    explicit Hostname(std::string value) : m_value(std::move(value)) {}
+    std::string m_value;
+};
 
 } // namespace nexoryta

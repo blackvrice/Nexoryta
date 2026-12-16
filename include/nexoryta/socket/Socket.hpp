@@ -23,6 +23,7 @@
 
 #include <nexoryta/address/Endpoint.hpp>
 #include <nexoryta/base/Error.hpp>
+#include <nexoryta/base/Ids.hpp>
 
 namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
 
@@ -58,6 +59,7 @@ public:
     [[nodiscard]] static Socket adopt(NativeSocket handle, AddressFamily family, SocketType type) noexcept;
 
     [[nodiscard]] bool isOpen() const noexcept { return m_handle != kInvalidNativeSocket; }
+    [[nodiscard]] SocketId id() const noexcept { return m_id; }
     [[nodiscard]] NativeSocket native() const noexcept { return m_handle; }
     // 소유권을 돌려준다 (이후 이 객체는 닫힌 상태, 핸들을 닫지 않는다)
     [[nodiscard]] NativeSocket release() noexcept;
@@ -78,6 +80,9 @@ public:
     [[nodiscard]] NetworkResult<usize> send(std::span<const std::byte> data);
     // 0 = 스트림의 정상 종료 (데이터그램이면 길이 0 데이터그램)
     [[nodiscard]] NetworkResult<usize> receive(std::span<std::byte> buffer);
+    // Scatter/Gather 송수신 (Windows WSASend/WSARecv · POSIX sendmsg/recvmsg)
+    [[nodiscard]] NetworkResult<usize> sendBuffers(std::span<const std::span<const std::byte>> buffers);
+    [[nodiscard]] NetworkResult<usize> receiveBuffers(std::span<const std::span<std::byte>> buffers);
     [[nodiscard]] NetworkResult<usize> sendTo(std::span<const std::byte> data, const Endpoint& to);
     [[nodiscard]] NetworkResult<ReceiveFromResult> receiveFrom(std::span<std::byte> buffer);
 
@@ -113,9 +118,9 @@ public:
     [[nodiscard]] NetworkStatus pendingError();
 
 private:
-    Socket(NativeSocket handle, AddressFamily family, SocketType type) noexcept
-        : m_handle(handle), m_family(family), m_type(type) {}
+    Socket(NativeSocket handle, AddressFamily family, SocketType type) noexcept;
 
+    SocketId m_id{};
     NativeSocket m_handle = kInvalidNativeSocket;
     AddressFamily m_family = AddressFamily::Unspecified;
     SocketType m_type = SocketType::Datagram;

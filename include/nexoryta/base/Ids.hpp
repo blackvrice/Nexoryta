@@ -31,16 +31,22 @@ struct StrongId {
 
 struct ConnectionIdTag {};
 struct SessionIdTag {};
+struct SocketIdTag {};
+struct RequestIdTag {};
 struct MessageIdTag {};
 struct CorrelationIdTag {};
 
 using ConnectionId = StrongId<ConnectionIdTag, u32>;
 using SessionId = StrongId<SessionIdTag, u64>;
+using SocketId = StrongId<SocketIdTag, u64>;
+using RequestId = StrongId<RequestIdTag, u64>;
 using MessageId = StrongId<MessageIdTag, u32>;
 using CorrelationId = StrongId<CorrelationIdTag, u64>;
 
 inline constexpr ConnectionId kInvalidConnection{};
 inline constexpr SessionId kInvalidSession{};
+inline constexpr SocketId kInvalidSocket{};
+inline constexpr RequestId kInvalidRequest{};
 
 // 채널 번호는 0 이 유효하다 (Genesyra Control = 0) — StrongId 가 아니다
 using ChannelId = u8;

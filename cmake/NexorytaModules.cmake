@@ -59,7 +59,13 @@ function(nexoryta_add_module module)
     endforeach()
 
     file(GLOB headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/nexoryta/${dir}/*.hpp")
-    file(GLOB sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/${dir}/*.cpp" "${PROJECT_SOURCE_DIR}/src/${dir}/*.hpp")
+    file(GLOB sources CONFIGURE_DEPENDS
+        "${PROJECT_SOURCE_DIR}/src/${dir}/*.cpp"
+        "${PROJECT_SOURCE_DIR}/src/${dir}/*.hpp"
+        "${PROJECT_SOURCE_DIR}/src/${dir}/common/*.cpp"
+        "${PROJECT_SOURCE_DIR}/src/${dir}/common/*.hpp"
+        "${PROJECT_SOURCE_DIR}/src/${dir}/portable/*.cpp"
+        "${PROJECT_SOURCE_DIR}/src/${dir}/portable/*.hpp")
     set(platform_dirs "")
     if(WIN32)
         list(APPEND platform_dirs windows)

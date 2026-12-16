@@ -45,6 +45,18 @@ struct Datagram {
     bool truncated = false;
 };
 
+struct UdpBatchSendEntry {
+    Endpoint to{};
+    std::span<const std::byte> data;
+};
+
+struct UdpBatchReceiveEntry {
+    std::span<std::byte> buffer;
+    usize bytes = 0;
+    Endpoint from{};
+    bool truncated = false;
+};
+
 class UdpSocket {
 public:
     UdpSocket() noexcept = default;
@@ -70,6 +82,11 @@ public:
     // 기본 상대 (connect): 이후 send/receive 는 그 상대와만. 다른 주소에서 온 데이터그램은 운영체제가 버린다
     [[nodiscard]] NetworkStatus connect(const Endpoint& peer);
     [[nodiscard]] NetworkStatus send(std::span<const std::byte> data);
+    [[nodiscard]] NetworkResult<usize> receive(std::span<std::byte> buffer);
+
+    // 배치 송수신: 실제로 보낸/받은 개수를 돌려준다. 첫 항목에서 실패하면 오류, 일부 처리 뒤 WouldBlock 이면 처리한 개수를 반환
+    [[nodiscard]] NetworkResult<usize> sendBatch(std::span<const UdpBatchSendEntry> entries);
+    [[nodiscard]] NetworkResult<usize> receiveBatch(std::span<UdpBatchReceiveEntry> entries);
 
     [[nodiscard]] NetworkStatus joinMulticastGroup(const IpAddress& group, u32 interfaceIndex = 0) {
         return m_socket.joinMulticastGroup(group, interfaceIndex);
@@ -77,6 +94,8 @@ public:
     [[nodiscard]] NetworkStatus leaveMulticastGroup(const IpAddress& group, u32 interfaceIndex = 0) {
         return m_socket.leaveMulticastGroup(group, interfaceIndex);
     }
+    [[nodiscard]] NetworkStatus setMulticastTtl(u8 hops) { return m_socket.setMulticastTtl(hops); }
+    [[nodiscard]] NetworkStatus setMulticastLoopback(bool enable) { return m_socket.setMulticastLoopback(enable); }
 
     [[nodiscard]] NetworkResult<Endpoint> localEndpoint() const { return m_socket.localEndpoint(); }
     // 옵션 조정 · 다른 API 에 넘기기 위한 안쪽 Socket

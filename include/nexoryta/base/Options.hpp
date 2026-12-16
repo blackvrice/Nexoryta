@@ -13,8 +13,28 @@ namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
 enum class AddressFamily : u8 { Unspecified = 0, IPv4 = 1, IPv6 = 2 };
 enum class ProtocolType : u8 { Tcp = 1, Udp = 2 };
 
+// 범용 연결 상태 (TCP · 세션 · 비동기 연결 공통)
+enum class ConnectionState : u8 {
+    Disconnected = 0,
+    Connecting = 1,
+    Connected = 2,
+    Disconnecting = 3,
+    Failed = 4,
+};
+
 [[nodiscard]] std::string_view addressFamilyName(AddressFamily family) noexcept;
 [[nodiscard]] std::string_view protocolTypeName(ProtocolType protocol) noexcept;
+[[nodiscard]] std::string_view connectionStateName(ConnectionState state) noexcept;
+
+// 연결 · 읽기 · 쓰기 · 유휴 시간 초과 묶음 (0 이하 = 제한 없음)
+struct NetworkTimeout {
+    std::chrono::milliseconds connect{10'000};
+    std::chrono::milliseconds read{0};
+    std::chrono::milliseconds write{0};
+    std::chrono::milliseconds idle{0};
+
+    [[nodiscard]] static constexpr NetworkTimeout none() noexcept { return {std::chrono::milliseconds{0}, {}, {}, {}}; }
+};
 
 struct NetworkLimits {
     u32 maxConnections = 1024;           // 동시 연결 (세션) 수

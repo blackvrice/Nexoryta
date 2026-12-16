@@ -1,6 +1,9 @@
-// Nexoryta::Core (모든 모듈) 소비자 — 실제 동작을 조금씩 확인한다: 버전, 패킷, 흉내 링크 + 루프백, 세션, ENet 생성.
+// Nexoryta::Core (모든 모듈) 소비자 — 실제 동작을 조금씩 확인한다: 버전, 패킷, 흉내 링크 + 루프백, 세션, ENet, Framing, EventLoop.
 #include <nexoryta/base/Version.hpp>
+#include <nexoryta/dns/DnsResolver.hpp>
 #include <nexoryta/enet/EnetTransport.hpp>
+#include <nexoryta/eventloop/EventLoop.hpp>
+#include <nexoryta/framing/Framing.hpp>
 #include <nexoryta/packet/Packet.hpp>
 #include <nexoryta/session/SessionManager.hpp>
 #include <nexoryta/simulation/SimulatedTransport.hpp>
@@ -49,6 +52,29 @@ int main() {
         std::printf("ENet: %s\n", enet.error().describe().c_str());
         return 1;
     }
-    std::printf("consumer_core OK (ENet %08x)\n", static_cast<unsigned>(EnetTransport::enetVersion()));
+
+    // v0.2.0 모듈 검증: Framing, EventLoop, Dns
+    LengthPrefixedFramer framer;
+    FrameWriter fw(framer);
+    FrameReader fr(framer);
+    std::vector<std::byte> decoded;
+    if (!fw.writeFrame(asBytes("nexoryta")) || !fr.feed(fw.pending()) ||
+        *fr.nextFrame(decoded) != FrameDecodeStatus::Complete || decoded.size() != 8) {
+        std::puts("framing round trip failed");
+        return 1;
+    }
+    auto loop = EventLoop::create();
+    if (!loop) {
+        std::puts("eventloop create failed");
+        return 1;
+    }
+    DnsResolver dns;
+    if (!dns.resolve("127.0.0.1")) {
+        std::puts("dns literal resolve failed");
+        return 1;
+    }
+
+    std::printf("consumer_core OK (ENet %08x, EventLoop %.*s)\n", static_cast<unsigned>(EnetTransport::enetVersion()),
+                static_cast<int>((*loop)->backendName().size()), (*loop)->backendName().data());
     return 0;
 }

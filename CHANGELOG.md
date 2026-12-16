@@ -1,7 +1,28 @@
 # Changelog
 
 형식: [Keep a Changelog](https://keepachangelog.com/) · 버전: [SemVer](https://semver.org/). 0.x 동안 마이너 버전은 ABI 를
-바꿀 수 있다 (인라인 네임스페이스 `abi_v0_1`).
+바꿀 수 있다 (인라인 네임스페이스 `abi_v0_1`, `abi_v0_2`, `abi_v0_3`).
+
+## [0.2.0] — 2026-12-16
+
+범용 네트워크 SDK 업그레이드 (Axiontela 0.3.0 / 선택적 Serivexa 0.2.0 연동).
+
+### Added
+- **신규 모듈 5개**: `Nexoryta::Tcp`, `Nexoryta::Dns`, `Nexoryta::Framing`, `Nexoryta::EventLoop`, `Nexoryta::Async`.
+- `Base`: `SocketId`, `RequestId`, `NetworkTimeout`, `ConnectionState`, `NetworkErrorCode::ResourceExhausted`, `CancellationSource`, `CancellationToken`, `CancellationRegistration`, `Deadline`.
+- `Address`: `IPAddress` 별칭, `Hostname` 값 타입, `IpAddress::toV6Mapped()`, `equalsNormalized()`, `Endpoint::dualStack()`, `Endpoint::normalized()`.
+- `Socket`: `Socket::id()`, Scatter/Gather I/O (`sendBuffers` / `receiveBuffers` — Windows `WSASend`/`WSARecv`, POSIX `sendmsg`/`recvmsg`).
+- `Udp`: Connected UDP `receive()`, `sendBatch()` / `receiveBatch()`, `setMulticastTtl()` / `setMulticastLoopback()`.
+- `Tcp`: `TcpSocket` (`TcpConnection`), `TcpListener`, `TcpClient`, `TcpServer`, 부분 송수신 · `sendAll`/`receiveExact`, half-close · gracefulClose, IPv4/IPv6/듀얼 스택, connect/read/write 타임아웃 및 취소.
+- `Dns`: `DnsResolver` (동기/비동기 `getaddrinfo`/`getnameinfo`, 숫자 IP 빠른 경로, 동시 작업 수 상한, 주소 후보 정렬, 취소 안전성, 실제 TTL 미제공 명시).
+- `Framing`: `LengthPrefixedFramer` (U16/U32 BE/LE), `FixedSizeFramer`, `DelimiterFramer`, `HeaderBasedFramer`, `FrameReader`/`FrameWriter`, 분할 헤더/다중 프레임/오버플로/EOF 미완성 프레임 검증.
+- `EventLoop`: 이식 가능한 Poll/WSAPoll 백엔드, 소켓 등록/수정/해제, 타이머 스케줄링/취소, Axiontela `MpscQueue` 기반 스레드 안전 `post`/`dispatch`/`wakeUp`, 우아한 종료 (`IEventLoopBackend` 확장 인터페이스).
+- `Async`: `asyncConnect`, `asyncAccept`, `asyncSend`, `asyncReceive`, `asyncSendTo`, `asyncReceiveFrom`, `asyncResolve`, `AsyncOperationHandle` (완료 정확히 1회 보장, 취소/타임아웃 경쟁 방어).
+- `Session`: `ReconnectPolicy` (지수 백오프 + 지터, 기본 비활성), `HeartbeatTracker`, `ConnectionRegistry`.
+
+### Changed
+- 의존성 업그레이드: Axiontela `0.1.0` → `0.3.0`, 선택적 Serivexa `0.1.0` → `0.2.0` (`nexoryta.lock.json`).
+- ABI 인라인 네임스페이스 `abi_v0_1` → `abi_v0_2`.
 
 ## [0.1.0] — 2026-12-09
 

@@ -152,6 +152,48 @@ NetworkResult<ReceiveFromResult> receiveFromNative(Socket& socket, std::span<std
     return r;
 }
 
+NetworkResult<usize> sendBuffersNative(Socket& socket, std::span<const std::span<const std::byte>> buffers,
+                                       bool timeoutConfigured) {
+    std::vector<WSABUF> wsabufs;
+    wsabufs.reserve(buffers.size());
+    for (const auto& b : buffers) {
+        if (!b.empty()) {
+            wsabufs.push_back(WSABUF{static_cast<ULONG>(b.size()),
+                                     const_cast<CHAR*>(reinterpret_cast<const CHAR*>(b.data()))});
+        }
+    }
+    if (wsabufs.empty()) {
+        return usize{0};
+    }
+    DWORD sent = 0;
+    if (::WSASend(toHandle(socket.native()), wsabufs.data(), static_cast<DWORD>(wsabufs.size()), &sent, 0, nullptr,
+                  nullptr) == SOCKET_ERROR) {
+        return ioError("WSASend", lastSocketError(), timeoutConfigured);
+    }
+    return static_cast<usize>(sent);
+}
+
+NetworkResult<usize> receiveBuffersNative(Socket& socket, std::span<const std::span<std::byte>> buffers,
+                                          bool timeoutConfigured) {
+    std::vector<WSABUF> wsabufs;
+    wsabufs.reserve(buffers.size());
+    for (const auto& b : buffers) {
+        if (!b.empty()) {
+            wsabufs.push_back(WSABUF{static_cast<ULONG>(b.size()), reinterpret_cast<CHAR*>(b.data())});
+        }
+    }
+    if (wsabufs.empty()) {
+        return usize{0};
+    }
+    DWORD received = 0;
+    DWORD flags = 0;
+    if (::WSARecv(toHandle(socket.native()), wsabufs.data(), static_cast<DWORD>(wsabufs.size()), &received, &flags,
+                  nullptr, nullptr) == SOCKET_ERROR) {
+        return ioError("WSARecv", lastSocketError(), timeoutConfigured);
+    }
+    return static_cast<usize>(received);
+}
+
 NetworkStatus setTimeoutOption(NativeSocket s, int option, std::chrono::milliseconds timeout) {
     if (timeout.count() < 0 || timeout.count() > 0x7FFFFFFF) {
         return makeNetworkError(NetworkErrorCode::InvalidArgument, "timeout must be 0..2^31-1 ms");

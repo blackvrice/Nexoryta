@@ -21,6 +21,11 @@ set(NEXORYTA_MODULES
     Socket
     Buffer
     Udp
+    Tcp
+    Dns
+    Framing
+    EventLoop
+    Async
     Packet
     Diagnostics
     Transport
@@ -34,6 +39,11 @@ set(NEXORYTA_MODULE_DEPS_Address Base)
 set(NEXORYTA_MODULE_DEPS_Socket Base Address)
 set(NEXORYTA_MODULE_DEPS_Buffer Base)
 set(NEXORYTA_MODULE_DEPS_Udp Base Address Socket)
+set(NEXORYTA_MODULE_DEPS_Tcp Base Address Socket)
+set(NEXORYTA_MODULE_DEPS_Dns Base Address)
+set(NEXORYTA_MODULE_DEPS_Framing Base Buffer)
+set(NEXORYTA_MODULE_DEPS_EventLoop Base Address Socket)
+set(NEXORYTA_MODULE_DEPS_Async Base Address Socket Tcp Udp Dns EventLoop)
 set(NEXORYTA_MODULE_DEPS_Packet Base)
 set(NEXORYTA_MODULE_DEPS_Diagnostics Base)
 set(NEXORYTA_MODULE_DEPS_Transport Base)
@@ -46,12 +56,17 @@ set(NEXORYTA_MODULE_AXIONTELA_DEPS_Address Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Socket Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Buffer Base Memory Diagnostics)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Udp Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Tcp Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Dns Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Framing Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_EventLoop Base Threading)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Async Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Packet Base Serialization)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Diagnostics Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Transport Base Diagnostics)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Simulation Base Random)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Enet Base)
-set(NEXORYTA_MODULE_AXIONTELA_DEPS_Session Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Session Base Random)
 
 # Serivexa 를 쓰는 모듈은 아직 없다 (Message · Rpc 의 Codec Adapter — [계획] v0.6, docs/DEPENDENCIES.md)
 foreach(_m IN LISTS NEXORYTA_MODULES)
@@ -59,10 +74,12 @@ foreach(_m IN LISTS NEXORYTA_MODULES)
 endforeach()
 
 set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Socket ws2_32)
+set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Dns ws2_32)
+set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_EventLoop ws2_32)
 set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Enet ws2_32 winmm)
 
-# 바이트만 다루는 전송 계층 — Serivexa 를 include 할 수 없다
-set(NEXORYTA_TRANSPORT_LAYER_MODULES Base Address Socket Buffer Udp Packet Transport Simulation Enet)
+# 바이트만 다루는 전송 · 저수준 계층 — Serivexa 를 include 할 수 없다
+set(NEXORYTA_TRANSPORT_LAYER_MODULES Base Address Socket Buffer Udp Tcp Dns Framing EventLoop Async Packet Diagnostics Transport Simulation Enet Session)
 
 # 이 SDK 가 쓰는 Axiontela 모듈 전체 (find_package COMPONENTS)
-set(NEXORYTA_AXIONTELA_COMPONENTS Base Diagnostics Memory Serialization Random)
+set(NEXORYTA_AXIONTELA_COMPONENTS Base Diagnostics Memory Serialization Random Threading)

@@ -60,6 +60,12 @@ void configureNewSocket(NativeSocket s) noexcept;
 // 데이터그램 수신: 잘림을 알아낸다 (Windows WSAEMSGSIZE · POSIX recvmsg MSG_TRUNC)
 [[nodiscard]] NetworkResult<ReceiveFromResult> receiveFromNative(Socket& socket, std::span<std::byte> buffer,
                                                                  bool timeoutConfigured);
+[[nodiscard]] NetworkResult<usize> sendBuffersNative(Socket& socket,
+                                                     std::span<const std::span<const std::byte>> buffers,
+                                                     bool timeoutConfigured);
+[[nodiscard]] NetworkResult<usize> receiveBuffersNative(Socket& socket,
+                                                        std::span<const std::span<std::byte>> buffers,
+                                                        bool timeoutConfigured);
 [[nodiscard]] NetworkStatus setTimeoutOption(NativeSocket s, int option, std::chrono::milliseconds timeout);
 [[nodiscard]] NetworkStatus setUdpConnReset(NativeSocket s, bool ignore);
 [[nodiscard]] NetworkStatus setExclusiveAddr(NativeSocket s, bool enable);

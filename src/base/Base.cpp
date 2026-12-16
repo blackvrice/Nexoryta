@@ -1,7 +1,9 @@
+#include <nexoryta/base/Cancellation.hpp>
 #include <nexoryta/base/Error.hpp>
 #include <nexoryta/base/Options.hpp>
 #include <nexoryta/base/Statistics.hpp>
 
+#include <algorithm>
 #include <format>
 
 namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
@@ -43,6 +45,7 @@ std::string_view networkErrorCodeName(NetworkErrorCode code) noexcept {
     case NetworkErrorCode::AlreadyExists: return "AlreadyExists";
     case NetworkErrorCode::Interrupted: return "Interrupted";
     case NetworkErrorCode::SystemError: return "SystemError";
+    case NetworkErrorCode::ResourceExhausted: return "ResourceExhausted";
     }
     return "Unknown";
 }
@@ -74,6 +77,7 @@ axiontela::ErrorCode toAxiontelaCode(NetworkErrorCode code) noexcept {
     case NetworkErrorCode::ProtocolMismatch:
         return A::VersionMismatch;
     case NetworkErrorCode::ResourceLimitExceeded:
+    case NetworkErrorCode::ResourceExhausted:
     case NetworkErrorCode::MessageTooLarge:
         return A::OutOfRange;
     case NetworkErrorCode::PermissionDenied:
@@ -127,6 +131,17 @@ std::string_view protocolTypeName(ProtocolType protocol) noexcept {
     return "Unknown";
 }
 
+std::string_view connectionStateName(ConnectionState state) noexcept {
+    switch (state) {
+    case ConnectionState::Disconnected: return "Disconnected";
+    case ConnectionState::Connecting: return "Connecting";
+    case ConnectionState::Connected: return "Connected";
+    case ConnectionState::Disconnecting: return "Disconnecting";
+    case ConnectionState::Failed: return "Failed";
+    }
+    return "Unknown";
+}
+
 NetworkStatus NetworkLimits::validate() const {
     auto bad = [](std::string field, std::string why) {
         return makeNetworkError(NetworkErrorCode::InvalidArgument, std::move(why), std::move(field));
@@ -161,6 +176,59 @@ NetworkStatus NetworkLimits::validate() const {
 NetworkTimestamp networkNow() noexcept {
     using namespace std::chrono;
     return NetworkTimestamp{duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count()};
+}
+
+void CancellationRegistration::reset() noexcept {
+    if (m_id == 0) {
+        return;
+    }
+    if (auto state = m_state.lock()) {
+        std::scoped_lock lock(state->mutex);
+        std::erase_if(state->callbacks, [id = m_id](const auto& pair) { return pair.first == id; });
+    }
+    m_id = 0;
+    m_state.reset();
+}
+
+CancellationRegistration CancellationToken::onCancel(std::function<void()> callback) const {
+    if (!m_state || !callback) {
+        return {};
+    }
+    bool invokeNow = false;
+    u64 regId = 0;
+    {
+        std::scoped_lock lock(m_state->mutex);
+        if (m_state->cancelled.load(std::memory_order_acquire)) {
+            invokeNow = true;
+        } else {
+            regId = m_state->nextId++;
+            m_state->callbacks.emplace_back(regId, std::move(callback));
+        }
+    }
+    if (invokeNow) {
+        callback();
+        return {};
+    }
+    return CancellationRegistration(m_state, regId);
+}
+
+void CancellationSource::cancel() {
+    if (!m_state) {
+        return;
+    }
+    std::vector<std::pair<u64, std::function<void()>>> toRun;
+    {
+        std::scoped_lock lock(m_state->mutex);
+        if (m_state->cancelled.exchange(true, std::memory_order_acq_rel)) {
+            return;
+        }
+        toRun.swap(m_state->callbacks);
+    }
+    for (auto& [id, cb] : toRun) {
+        if (cb) {
+            cb();
+        }
+    }
 }
 
 } // namespace nexoryta

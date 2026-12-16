@@ -1,5 +1,6 @@
 #include "socket/SocketPlatform.hpp"
 
+#include <atomic>
 #include <cstring>
 #include <format>
 #include <utility>
@@ -125,18 +126,27 @@ NetworkStatus requireType(const Socket& s, SocketType t, std::string_view what) 
 
 } // namespace
 
+Socket::Socket(NativeSocket handle, AddressFamily family, SocketType type) noexcept
+    : m_handle(handle), m_family(family), m_type(type) {
+    static std::atomic<u64> nextId{1};
+    if (handle != kInvalidNativeSocket) {
+        m_id = SocketId{nextId.fetch_add(1, std::memory_order_relaxed)};
+    }
+}
+
 Socket::~Socket() {
     (void)close();
 }
 
 Socket::Socket(Socket&& other) noexcept
-    : m_handle(std::exchange(other.m_handle, kInvalidNativeSocket)), m_family(other.m_family), m_type(other.m_type),
-      m_nonBlocking(other.m_nonBlocking), m_hasReceiveTimeout(other.m_hasReceiveTimeout),
-      m_hasSendTimeout(other.m_hasSendTimeout) {}
+    : m_id(std::exchange(other.m_id, kInvalidSocket)), m_handle(std::exchange(other.m_handle, kInvalidNativeSocket)),
+      m_family(other.m_family), m_type(other.m_type), m_nonBlocking(other.m_nonBlocking),
+      m_hasReceiveTimeout(other.m_hasReceiveTimeout), m_hasSendTimeout(other.m_hasSendTimeout) {}
 
 Socket& Socket::operator=(Socket&& other) noexcept {
     if (this != &other) {
         (void)close();
+        m_id = std::exchange(other.m_id, kInvalidSocket);
         m_handle = std::exchange(other.m_handle, kInvalidNativeSocket);
         m_family = other.m_family;
         m_type = other.m_type;
@@ -300,6 +310,26 @@ NetworkResult<usize> Socket::receive(std::span<std::byte> buffer) {
         return ioError("receive", code, m_hasReceiveTimeout && !m_nonBlocking);
     }
     return static_cast<usize>(n);
+}
+
+NetworkResult<usize> Socket::sendBuffers(std::span<const std::span<const std::byte>> buffers) {
+    if (auto ok = requireOpen(*this, "sendBuffers"); !ok) {
+        return std::unexpected(ok.error());
+    }
+    if (buffers.empty()) {
+        return usize{0};
+    }
+    return sendBuffersNative(*this, buffers, m_hasSendTimeout && !m_nonBlocking);
+}
+
+NetworkResult<usize> Socket::receiveBuffers(std::span<const std::span<std::byte>> buffers) {
+    if (auto ok = requireOpen(*this, "receiveBuffers"); !ok) {
+        return std::unexpected(ok.error());
+    }
+    if (buffers.empty()) {
+        return usize{0};
+    }
+    return receiveBuffersNative(*this, buffers, m_hasReceiveTimeout && !m_nonBlocking);
 }
 
 NetworkResult<usize> Socket::sendTo(std::span<const std::byte> data, const Endpoint& to) {

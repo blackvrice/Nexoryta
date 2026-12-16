@@ -149,6 +149,14 @@ public:
     [[nodiscard]] constexpr IpAddress unmapped() const noexcept {
         return isV6() && m_v6.isV4Mapped() ? IpAddress(m_v6.toV4()) : *this;
     }
+    // IPv4 → ::ffff:a.b.c.d (IPv4-mapped IPv6), IPv6 는 그대로
+    [[nodiscard]] constexpr IPv6Address toV6Mapped() const noexcept {
+        return isV4() ? IPv6Address::v4Mapped(m_v4) : m_v6;
+    }
+    // 정규화 비교: IPv4-mapped IPv6 와 대응하는 IPv4 를 같은 주소로 본다
+    [[nodiscard]] constexpr bool equalsNormalized(const IpAddress& other) const noexcept {
+        return unmapped() == other.unmapped();
+    }
 
     friend constexpr bool operator==(const IpAddress& a, const IpAddress& b) noexcept {
         return a.m_family == b.m_family && (a.isV4() ? a.m_v4 == b.m_v4 : a.m_v6 == b.m_v6);
@@ -168,5 +176,8 @@ private:
     IPv4Address m_v4{};
     IPv6Address m_v6{};
 };
+
+// 명명 일관성 별칭 (IPv4Address · IPv6Address · IPAddress)
+using IPAddress = IpAddress;
 
 } // namespace nexoryta

@@ -60,9 +60,10 @@ enum class NetworkErrorCode : u16 {
     AlreadyExists,
     Interrupted,             // 시그널 (EINTR) — 호출자가 다시 시도
     SystemError,             // 다른 코드로 옮길 수 없는 운영체제 오류 (systemCode 에 원래 값)
+    ResourceExhausted,       // 시스템 · SDK 자원 고갈 (소켓 · 메모리 · 동시 작업 한도)
 };
 // 마지막 값 (외부에서 받은 코드의 범위 검사용). 새 코드는 끝에 붙이고 이것을 바꾼다
-inline constexpr NetworkErrorCode kLastNetworkErrorCode = NetworkErrorCode::SystemError;
+inline constexpr NetworkErrorCode kLastNetworkErrorCode = NetworkErrorCode::ResourceExhausted;
 
 [[nodiscard]] std::string_view networkErrorCodeName(NetworkErrorCode code) noexcept;
 

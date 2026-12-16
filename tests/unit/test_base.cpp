@@ -75,3 +75,32 @@ TEST_CASE("Statistics: timestamp conversions and monotonic now") {
     const auto b = networkNow();
     CHECK(a <= b);
 }
+
+#include <nexoryta/base/Cancellation.hpp>
+
+TEST_CASE("Base: CancellationSource, CancellationToken and Deadline") {
+    CancellationSource src;
+    auto tok = src.token();
+    CHECK(tok.canBeCancelled());
+    CHECK_FALSE(tok.isCancelled());
+
+    int calls = 0;
+    auto reg = tok.onCancel([&] { ++calls; });
+    src.cancel();
+    src.cancel(); // 중복 호출 안전
+    CHECK(tok.isCancelled());
+    CHECK(calls == 1);
+
+    // 이미 취소된 토큰에 등록하면 즉시 실행
+    int lateCalls = 0;
+    (void)tok.onCancel([&] { ++lateCalls; });
+    CHECK(lateCalls == 1);
+
+    // Deadline
+    const auto now = NetworkTimestamp::fromMilliseconds(1000.0);
+    const auto dl = Deadline::after(std::chrono::milliseconds{250}, now);
+    CHECK_FALSE(dl.isExpired(now));
+    CHECK(dl.remaining(now) == std::chrono::milliseconds{250});
+    CHECK(dl.isExpired(NetworkTimestamp::fromMilliseconds(1250.0)));
+    CHECK(dl.remaining(NetworkTimestamp::fromMilliseconds(1300.0)) == std::chrono::milliseconds{0});
+}

@@ -253,3 +253,43 @@ TEST_CASE("Session: closeAll disconnects every session with ServerShutdown") {
     REQUIRE(ae.size() == 2);
     CHECK(ae[1].reason == DisconnectReason::ServerShutdown);
 }
+
+#include <nexoryta/session/ConnectionPolicy.hpp>
+
+TEST_CASE("Session: ReconnectPolicy, HeartbeatTracker and ConnectionRegistry") {
+    ReconnectPolicy policy;
+    CHECK_FALSE(policy.enabled); // 기본 비활성
+    axiontela::random::CounterRng rng(42);
+    CHECK_FALSE(policy.nextDelay(0, rng).has_value());
+
+    policy.enabled = true;
+    policy.initialDelay = std::chrono::milliseconds{100};
+    policy.maxDelay = std::chrono::milliseconds{500};
+    policy.backoffMultiplier = 2.0;
+    policy.jitterRatio = 0.0;
+    policy.maxRetries = 3;
+    REQUIRE(policy.validate());
+    CHECK(*policy.nextDelay(0, rng) == std::chrono::milliseconds{100});
+    CHECK(*policy.nextDelay(1, rng) == std::chrono::milliseconds{200});
+    CHECK(*policy.nextDelay(2, rng) == std::chrono::milliseconds{400});
+    CHECK_FALSE(policy.nextDelay(3, rng).has_value());
+
+    HeartbeatTracker hb(std::chrono::milliseconds{1000}, std::chrono::milliseconds{3000},
+                        NetworkTimestamp::fromMilliseconds(0));
+    CHECK_FALSE(hb.shouldSendHeartbeat(NetworkTimestamp::fromMilliseconds(500)));
+    CHECK(hb.shouldSendHeartbeat(NetworkTimestamp::fromMilliseconds(1000)));
+    hb.onHeartbeatSent(NetworkTimestamp::fromMilliseconds(1000));
+    CHECK_FALSE(hb.isTimedOut(NetworkTimestamp::fromMilliseconds(2999)));
+    CHECK(hb.isTimedOut(NetworkTimestamp::fromMilliseconds(3000)));
+
+    ConnectionRegistry reg(2);
+    auto c1 = reg.registerConnection("127.0.0.1:1001", NetworkTimestamp::fromMilliseconds(0));
+    auto c2 = reg.registerConnection("127.0.0.1:1002", NetworkTimestamp::fromMilliseconds(500));
+    REQUIRE(c1);
+    REQUIRE(c2);
+    CHECK_FALSE(reg.registerConnection("127.0.0.1:1003", NetworkTimestamp::fromMilliseconds(600)));
+    REQUIRE(reg.setState(*c1, ConnectionState::Connected, NetworkTimestamp::fromMilliseconds(100)));
+    auto idle = reg.findIdleConnections(NetworkTimestamp::fromMilliseconds(1200), std::chrono::milliseconds{1000});
+    REQUIRE(idle.size() == 1);
+    CHECK(idle[0] == *c1);
+}
