@@ -21,8 +21,9 @@ namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
 
 struct EventLoopGroupOptions {
     u32 ioWorkerCount = 0;  // 0 = std::thread::hardware_concurrency() (최소 1, 최대 32)
-    u32 cpuWorkerCount = 0; // 0 = CPU JobSystem 비활성, >0 = Axiontela JobSystem 생성
+    u32 cpuWorkerCount = 0; // 0 = CPU JobSystem 비활성, >0 = Axiontela JobSystem 생성 (externalCpuJobs 미지정 시)
     EventLoopOptions loopOptions{};
+    axiontela::JobSystem* externalCpuJobs = nullptr; // 비소유 외부 JobSystem 주입 (설정 시 cpuWorkerCount 무시, 종료 시 shutdown 안 함)
 };
 
 class EventLoopGroup {
@@ -51,14 +52,17 @@ public:
     void dispatchCpuTask(std::function<void()> task,
                          axiontela::TaskPriority priority = axiontela::TaskPriority::Normal);
 
-    [[nodiscard]] axiontela::JobSystem* cpuJobSystem() noexcept { return m_cpuJobs.get(); }
+    [[nodiscard]] axiontela::JobSystem* cpuJobSystem() noexcept { return m_cpuJobs; }
 
 private:
-    EventLoopGroup(std::vector<std::unique_ptr<EventLoop>> loops, std::unique_ptr<axiontela::JobSystem> cpuJobs) noexcept;
+    EventLoopGroup(std::vector<std::unique_ptr<EventLoop>> loops,
+                   std::unique_ptr<axiontela::JobSystem> ownedCpuJobs,
+                   axiontela::JobSystem* externalCpuJobs) noexcept;
 
     std::vector<std::unique_ptr<EventLoop>> m_loops;
     std::vector<std::thread> m_threads;
-    std::unique_ptr<axiontela::JobSystem> m_cpuJobs;
+    std::unique_ptr<axiontela::JobSystem> m_ownedCpuJobs;
+    axiontela::JobSystem* m_cpuJobs = nullptr;
     std::atomic<u64> m_rrIndex{0};
     std::atomic<bool> m_running{false};
 };

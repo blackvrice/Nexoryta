@@ -5,8 +5,11 @@
 namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {
 
 EventLoopGroup::EventLoopGroup(std::vector<std::unique_ptr<EventLoop>> loops,
-                               std::unique_ptr<axiontela::JobSystem> cpuJobs) noexcept
-    : m_loops(std::move(loops)), m_cpuJobs(std::move(cpuJobs)) {}
+                               std::unique_ptr<axiontela::JobSystem> ownedCpuJobs,
+                               axiontela::JobSystem* externalCpuJobs) noexcept
+    : m_loops(std::move(loops)),
+      m_ownedCpuJobs(std::move(ownedCpuJobs)),
+      m_cpuJobs(externalCpuJobs ? externalCpuJobs : m_ownedCpuJobs.get()) {}
 
 EventLoopGroup::~EventLoopGroup() {
     stop();
@@ -29,12 +32,13 @@ NetworkResult<std::unique_ptr<EventLoopGroup>> EventLoopGroup::create(EventLoopG
         loops.push_back(std::move(*loop));
     }
 
-    std::unique_ptr<axiontela::JobSystem> cpuJobs;
-    if (options.cpuWorkerCount > 0) {
-        cpuJobs = std::make_unique<axiontela::JobSystem>(options.cpuWorkerCount);
+    std::unique_ptr<axiontela::JobSystem> ownedCpuJobs;
+    if (options.externalCpuJobs == nullptr && options.cpuWorkerCount > 0) {
+        ownedCpuJobs = std::make_unique<axiontela::JobSystem>(options.cpuWorkerCount);
     }
 
-    return std::unique_ptr<EventLoopGroup>(new EventLoopGroup(std::move(loops), std::move(cpuJobs)));
+    return std::unique_ptr<EventLoopGroup>(
+        new EventLoopGroup(std::move(loops), std::move(ownedCpuJobs), options.externalCpuJobs));
 }
 
 NetworkStatus EventLoopGroup::start() {
@@ -60,8 +64,8 @@ void EventLoopGroup::stop() {
         }
         m_threads.clear();
     }
-    if (m_cpuJobs) {
-        m_cpuJobs->shutdown();
+    if (m_ownedCpuJobs) {
+        m_ownedCpuJobs->shutdown();
     }
 }
 
