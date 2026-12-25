@@ -45,7 +45,7 @@ expect_violation(third-party "include/nexoryta/enet/Bad.hpp" "#include <enet/ene
 ")
 expect_violation(genesyra "src/transport/Bad.cpp" "#include \"network/transport/Transport.hpp\"
 ")
-expect_violation(unknown-dir "include/nexoryta/http/X.hpp" "#pragma once
+expect_violation(unknown-dir "include/nexoryta/unknown_mod/X.hpp" "#pragma once
 ")
 file(REMOVE_RECURSE "${work}")
 message(STATUS "module dependency checker selftest OK")

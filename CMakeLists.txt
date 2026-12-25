@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(Nexoryta VERSION 0.4.0 DESCRIPTION "Cross-platform C++23 network SDK" LANGUAGES C CXX)
+project(Nexoryta VERSION 0.6.0 DESCRIPTION "Cross-platform C++23 network SDK" LANGUAGES C CXX)
 
 # Nexoryta — 독립 C++23 네트워크 SDK (Axiontela 기반, Serivexa 선택). docs/ARCHITECTURE.md
 # 모듈 그래프: cmake/NexorytaModuleGraph.cmake (단일 진실원)

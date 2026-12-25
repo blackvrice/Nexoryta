@@ -32,21 +32,21 @@
 ✅ `BackpressureController`/`BoundedMessageQueue` · ✅ `TokenBucketPacer` · `CongestionEstimator` ·
 ✅ Slicing-by-8 CRC-32 가속 (3.34x) · ✅ `SimulatedTransport` 최소 힙 최적화 (8.58x) · ✅ `NetworkRuntimeMetrics` + Profiling.
 
-## v0.4.0 — 보안 통신 (현재 · Windows SChannel 구현 및 검증 완료 — 2026-12-25)
+## v0.4.0 — 보안 통신 (완료 — 2026-12-25)
 
 ✅ `Nexoryta::Tls` 모듈 (`TlsConfig`, `TlsStream`, `TlsSessionInfo`, `generateSelfSignedCert`) ·
 ✅ Windows 네이티브 SChannel (`secur32` + `crypt32`) 백엔드 — TLS 1.2/1.3, 64 KiB+ 멀티-레코드 암호화 스트림, `close_notify` 우아한 종료 ·
 ✅ 엄격 인증서 검증 (`CertificateVerifyMode::Strict`), 호스트명 불일치(`CertificateHostnameMismatch`), 미신뢰 인증서(`CertificateVerificationFailed`), Mutual TLS (`requireClientCert`) 지원 ·
 🔶 Linux(OpenSSL) / macOS(SecureTransport) 백엔드는 스텁(`isTlsSupported() == false`, `Unsupported` 반환) — 추후 플랫폼별 백엔드 추가. 자체 암호 알고리즘은 구현하지 않는다.
 
-## v0.5.0 — 웹 통신
+## v0.5.0 — 웹 통신 (완료 — 2026-12-25)
 
-⬜ HTTP/1.1 · HTTPS · WebSocket · Secure WebSocket · Connection Pool · Streaming Body.
+✅ `Nexoryta::Http` 모듈 — HTTP/1.1 및 HTTPS(`TlsStream`) 요청/응답 직렬화·파싱, `Content-Length` 및 `Transfer-Encoding: chunked` 디코딩, `HttpLimits` 보안 상한, `httpExchange`/`httpServeOne` ·
+✅ `Nexoryta::WebSocket` 모듈 — RFC 6455 핸드셰이크(`Sec-WebSocket-Accept` SHA-1+Base64), 7/16/64비트 길이·마스킹 프레임 인코딩/디코딩, `ws://`(TCP) 및 `wss://`(TLS) 왕복 통신.
 
-## v0.6.0 — 메시지 및 RPC
+## v0.6.0 — 메시지 및 RPC (현재 — 2026-12-25)
 
-⬜ Message · RPC · JSON-RPC · Serivexa 객체 메시지 연동 (`Nexoryta::Codec`, `Nexoryta::Config`) · Request/Response ·
-Streaming RPC 기반.
+✅ `Nexoryta::Rpc` 모듈 — 포맷 독립 4바이트 Big-Endian 길이 접두 바이너리 RPC 프레이밍(`RpcMessage`, `RpcLimits`), `RpcRouter` 메서드 디스패치, TCP 및 TLS(`TlsStream`) 위에서의 `rpcCall`/`rpcServeOne` 왕복 통신.
 
 ## v0.7.0 — 차세대 전송 프로토콜
 
