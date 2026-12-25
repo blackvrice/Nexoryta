@@ -22,6 +22,7 @@ set(NEXORYTA_MODULES
     Buffer
     Udp
     Tcp
+    Tls
     Dns
     Framing
     EventLoop
@@ -40,6 +41,7 @@ set(NEXORYTA_MODULE_DEPS_Socket Base Address)
 set(NEXORYTA_MODULE_DEPS_Buffer Base)
 set(NEXORYTA_MODULE_DEPS_Udp Base Address Socket)
 set(NEXORYTA_MODULE_DEPS_Tcp Base Address Socket)
+set(NEXORYTA_MODULE_DEPS_Tls Base Address Socket Buffer Tcp)
 set(NEXORYTA_MODULE_DEPS_Dns Base Address)
 set(NEXORYTA_MODULE_DEPS_Framing Base Buffer)
 set(NEXORYTA_MODULE_DEPS_EventLoop Base Address Socket)
@@ -57,6 +59,7 @@ set(NEXORYTA_MODULE_AXIONTELA_DEPS_Socket Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Buffer Base Memory Diagnostics)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Udp Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Tcp Base)
+set(NEXORYTA_MODULE_AXIONTELA_DEPS_Tls Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Dns Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_Framing Base)
 set(NEXORYTA_MODULE_AXIONTELA_DEPS_EventLoop Base Threading Task Profiling)
@@ -77,9 +80,10 @@ set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Socket ws2_32)
 set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Dns ws2_32)
 set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_EventLoop ws2_32)
 set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Enet ws2_32 winmm)
+set(NEXORYTA_MODULE_SYSTEM_LIBS_WINDOWS_Tls ws2_32 secur32 crypt32)
 
 # 바이트만 다루는 전송 · 저수준 계층 — Serivexa 를 include 할 수 없다
-set(NEXORYTA_TRANSPORT_LAYER_MODULES Base Address Socket Buffer Udp Tcp Dns Framing EventLoop Async Packet Diagnostics Transport Simulation Enet Session)
+set(NEXORYTA_TRANSPORT_LAYER_MODULES Base Address Socket Buffer Udp Tcp Tls Dns Framing EventLoop Async Packet Diagnostics Transport Simulation Enet Session)
 
 # 이 SDK 가 쓰는 Axiontela 모듈 전체 (find_package COMPONENTS)
 set(NEXORYTA_AXIONTELA_COMPONENTS Base Diagnostics Memory Serialization Random Threading Task Profiling)

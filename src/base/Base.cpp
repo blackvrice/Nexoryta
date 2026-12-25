@@ -46,6 +46,10 @@ std::string_view networkErrorCodeName(NetworkErrorCode code) noexcept {
     case NetworkErrorCode::Interrupted: return "Interrupted";
     case NetworkErrorCode::SystemError: return "SystemError";
     case NetworkErrorCode::ResourceExhausted: return "ResourceExhausted";
+    case NetworkErrorCode::TlsHandshakeFailed: return "TlsHandshakeFailed";
+    case NetworkErrorCode::CertificateVerificationFailed: return "CertificateVerificationFailed";
+    case NetworkErrorCode::CertificateExpired: return "CertificateExpired";
+    case NetworkErrorCode::CertificateHostnameMismatch: return "CertificateHostnameMismatch";
     }
     return "Unknown";
 }
@@ -81,7 +85,12 @@ axiontela::ErrorCode toAxiontelaCode(NetworkErrorCode code) noexcept {
     case NetworkErrorCode::MessageTooLarge:
         return A::OutOfRange;
     case NetworkErrorCode::PermissionDenied:
+    case NetworkErrorCode::CertificateVerificationFailed:
+    case NetworkErrorCode::CertificateExpired:
+    case NetworkErrorCode::CertificateHostnameMismatch:
         return A::PermissionDenied;
+    case NetworkErrorCode::TlsHandshakeFailed:
+        return A::ValidationFailed;
     case NetworkErrorCode::Unsupported:
         return A::Unsupported;
     case NetworkErrorCode::OutOfMemory:

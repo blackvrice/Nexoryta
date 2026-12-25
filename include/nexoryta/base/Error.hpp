@@ -61,9 +61,13 @@ enum class NetworkErrorCode : u16 {
     Interrupted,             // 시그널 (EINTR) — 호출자가 다시 시도
     SystemError,             // 다른 코드로 옮길 수 없는 운영체제 오류 (systemCode 에 원래 값)
     ResourceExhausted,       // 시스템 · SDK 자원 고갈 (소켓 · 메모리 · 동시 작업 한도)
+    TlsHandshakeFailed,      // TLS 핸드셰이크 실패 (프로토콜/암호군 불일치, 알림 등)
+    CertificateVerificationFailed, // 인증서 체인 검증 실패 (신뢰되지 않은 발급자 등)
+    CertificateExpired,      // 인증서 유효 기간 만료 또는 아직 유효하지 않음
+    CertificateHostnameMismatch,   // 인증서 Subject/SAN 호스트명 불일치
 };
 // 마지막 값 (외부에서 받은 코드의 범위 검사용). 새 코드는 끝에 붙이고 이것을 바꾼다
-inline constexpr NetworkErrorCode kLastNetworkErrorCode = NetworkErrorCode::ResourceExhausted;
+inline constexpr NetworkErrorCode kLastNetworkErrorCode = NetworkErrorCode::CertificateHostnameMismatch;
 
 [[nodiscard]] std::string_view networkErrorCodeName(NetworkErrorCode code) noexcept;
 

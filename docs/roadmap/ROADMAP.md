@@ -32,10 +32,12 @@
 ✅ `BackpressureController`/`BoundedMessageQueue` · ✅ `TokenBucketPacer` · `CongestionEstimator` ·
 ✅ Slicing-by-8 CRC-32 가속 (3.34x) · ✅ `SimulatedTransport` 최소 힙 최적화 (8.58x) · ✅ `NetworkRuntimeMetrics` + Profiling.
 
-## v0.4.0 — 보안 통신
+## v0.4.0 — 보안 통신 (현재 · Windows SChannel 구현 및 검증 완료 — 2026-12-25)
 
-⬜ TLS 1.2/1.3 (검증된 백엔드 — 백엔드별 지원 여부 문서화) · 인증서 검증 · Mutual TLS · DTLS (UDP) 검토 · 보안 세션 ·
-안전한 Handshake · 보안 테스트 강화. 자체 암호 알고리즘은 만들지 않는다.
+✅ `Nexoryta::Tls` 모듈 (`TlsConfig`, `TlsStream`, `TlsSessionInfo`, `generateSelfSignedCert`) ·
+✅ Windows 네이티브 SChannel (`secur32` + `crypt32`) 백엔드 — TLS 1.2/1.3, 64 KiB+ 멀티-레코드 암호화 스트림, `close_notify` 우아한 종료 ·
+✅ 엄격 인증서 검증 (`CertificateVerifyMode::Strict`), 호스트명 불일치(`CertificateHostnameMismatch`), 미신뢰 인증서(`CertificateVerificationFailed`), Mutual TLS (`requireClientCert`) 지원 ·
+🔶 Linux(OpenSSL) / macOS(SecureTransport) 백엔드는 스텁(`isTlsSupported() == false`, `Unsupported` 반환) — 추후 플랫폼별 백엔드 추가. 자체 암호 알고리즘은 구현하지 않는다.
 
 ## v0.5.0 — 웹 통신
 
