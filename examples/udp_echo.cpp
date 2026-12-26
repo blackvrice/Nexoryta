@@ -76,7 +76,7 @@ int client(const Endpoint& to, int count) {
                 }
                 auto p = decodePacket(std::span(reinterpret_cast<const u8*>(buf.data()), d->bytes), kProtocol);
                 if (p && p->header.sequence == h.sequence) {
-                    const double ms = (networkNow().microseconds - t0.microseconds) / 1000.0;
+                    const double ms = static_cast<double>(networkNow().microseconds - t0.microseconds) / 1000.0;
                     total += ms;
                     ok = true;
                     break;

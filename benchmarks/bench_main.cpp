@@ -55,9 +55,9 @@ void benchPacket(u64 n) {
         g_sink += d ? d->payload.size() : 0;
     }
     auto t2 = Clock::now();
-    report("packet v1 encode (1000 B + CRC)", n / seconds(t0, t1) / 1e6, "M pkt/s",
-           std::to_string(static_cast<int>(n * 1016 / seconds(t0, t1) / 1e6)) + " MB/s");
-    report("packet v1 decode (1000 B + CRC)", n / seconds(t1, t2) / 1e6, "M pkt/s");
+    report("packet v1 encode (1000 B + CRC)", static_cast<double>(n) / seconds(t0, t1) / 1e6, "M pkt/s",
+           std::to_string(static_cast<int>(static_cast<double>(n * 1016) / seconds(t0, t1) / 1e6)) + " MB/s");
+    report("packet v1 decode (1000 B + CRC)", static_cast<double>(n) / seconds(t1, t2) / 1e6, "M pkt/s");
 }
 
 void benchCrc(u64 megabytes) {
@@ -68,7 +68,7 @@ void benchCrc(u64 megabytes) {
         c = crc32(data, c);
     }
     g_sink += c;
-    report("crc32", megabytes / seconds(t0, Clock::now()), "MB/s");
+    report("crc32", static_cast<double>(megabytes) / seconds(t0, Clock::now()), "MB/s");
 }
 
 void benchPool(u64 n) {
@@ -78,7 +78,7 @@ void benchPool(u64 n) {
         auto b = pool.acquire();
         g_sink += b ? b->capacity() : 0;
     }
-    report("buffer pool acquire+release", n / seconds(t0, Clock::now()) / 1e6, "M op/s");
+    report("buffer pool acquire+release", static_cast<double>(n) / seconds(t0, Clock::now()) / 1e6, "M op/s");
 }
 
 void benchLoopback(u64 n) {
@@ -104,7 +104,7 @@ void benchLoopback(u64 n) {
     server.poll(ev);
     got += ev.size();
     const double s = seconds(t0, Clock::now());
-    report("loopback transport (256 B)", got / s / 1e6, "M msg/s", std::to_string(static_cast<int>(got * 256 / s / 1e6)) + " MB/s");
+    report("loopback transport (256 B)", static_cast<double>(got) / s / 1e6, "M msg/s", std::to_string(static_cast<int>(static_cast<double>(got * 256) / s / 1e6)) + " MB/s");
 }
 
 void benchSimulated(u64 n) {
@@ -128,7 +128,7 @@ void benchSimulated(u64 n) {
             server.poll(ev);
         }
     }
-    report("simulated link send+deliver", n / seconds(t0, Clock::now()) / 1e6, "M msg/s");
+    report("simulated link send+deliver", static_cast<double>(n) / seconds(t0, Clock::now()) / 1e6, "M msg/s");
 }
 
 void benchUdpRoundTrip(int n) {
@@ -229,7 +229,7 @@ void benchTieredPool(u64 n) {
             pool.release(std::move(*b));
         }
     }
-    report("tiered pool (1KB) acq+rel", n / seconds(t0, Clock::now()) / 1e6, "M op/s");
+    report("tiered pool (1KB) acq+rel", static_cast<double>(n) / seconds(t0, Clock::now()) / 1e6, "M op/s");
 }
 
 void benchFraming(u64 n) {
@@ -244,7 +244,7 @@ void benchFraming(u64 n) {
         (void)framer.tryDecode(wire, out);
         g_sink += out.size();
     }
-    report("framing u32be enc+dec (256 B)", n / seconds(t0, Clock::now()) / 1e6, "M msg/s");
+    report("framing u32be enc+dec (256 B)", static_cast<double>(n) / seconds(t0, Clock::now()) / 1e6, "M msg/s");
 }
 
 void benchTcpThroughput(usize chunkSize, usize totalBytes) {

@@ -48,7 +48,7 @@ std::uint32_t readU32Be(std::span<const std::byte> b, usize off) {
 
 std::uint64_t readU64Be(std::span<const std::byte> b, usize off) {
     std::uint64_t v = 0;
-    for (int i = 0; i < 8; ++i) {
+    for (usize i = 0; i < 8; ++i) {
         v = (v << 8u) | static_cast<std::uint64_t>(std::to_integer<std::uint8_t>(b[off + i]));
     }
     return v;

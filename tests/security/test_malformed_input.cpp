@@ -1,5 +1,7 @@
 // 악의적 · 깨진 입력: 패킷 디코더 · 주소 파서 · 링크 명세 · 세션 상한. 실패는 오류값이어야 하고 충돌 · 무한 루프 ·
 // 과도한 할당이 없어야 한다.
+#include <algorithm>
+
 #include <doctest/doctest.h>
 
 #include <nexoryta/address/Endpoint.hpp>
@@ -26,8 +28,8 @@ TEST_CASE("security: every truncation of a valid packet is rejected") {
         CAPTURE(n);
         CHECK_FALSE(decodePacket(std::span<const u8>(out).first(n), 7u).has_value());
     }
-    auto longer = out;
-    longer.push_back(0);
+    std::vector<u8> longer(out.size() + 1, u8{0}); // 복사 + push_back 은 GCC 14 Release 에서 -Warray-bounds 오탐을 낸다
+    std::copy(out.begin(), out.end(), longer.begin());
     CHECK_FALSE(decodePacket(longer, 7u).has_value()); // 길이 필드와 맞지 않는 꼬리
 }
 

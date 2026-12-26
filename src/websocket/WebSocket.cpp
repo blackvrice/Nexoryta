@@ -80,7 +80,7 @@ std::array<std::uint8_t, 20> sha1Digest(std::string_view input) {
     auto rotl = [](std::uint32_t v, unsigned n) { return (v << n) | (v >> (32u - n)); };
     for (usize chunk = 0; chunk < msg.size(); chunk += 64u) {
         std::uint32_t w[80]{};
-        for (int i = 0; i < 16; ++i) {
+        for (usize i = 0; i < 16; ++i) {
             w[i] = (static_cast<std::uint32_t>(msg[chunk + i * 4]) << 24u) |
                    (static_cast<std::uint32_t>(msg[chunk + i * 4 + 1]) << 16u) |
                    (static_cast<std::uint32_t>(msg[chunk + i * 4 + 2]) << 8u) |
@@ -100,7 +100,7 @@ std::array<std::uint8_t, 20> sha1Digest(std::string_view input) {
         h0 += a; h1 += b; h2 += c; h3 += d; h4 += e;
     }
     const std::uint32_t hs[5] = {h0, h1, h2, h3, h4};
-    for (int i = 0; i < 5; ++i) {
+    for (usize i = 0; i < 5; ++i) {
         digest[i * 4 + 0] = static_cast<std::uint8_t>((hs[i] >> 24u) & 0xFFu);
         digest[i * 4 + 1] = static_cast<std::uint8_t>((hs[i] >> 16u) & 0xFFu);
         digest[i * 4 + 2] = static_cast<std::uint8_t>((hs[i] >> 8u) & 0xFFu);
@@ -259,7 +259,7 @@ NetworkResult<WebSocketFrame> receiveFrameImpl(StreamT& stream, const WebSocketL
         std::array<std::byte, 8> ext{};
         if (auto r = streamReceiveExact(stream, ext, cancel); !r) return std::unexpected(r.error());
         payloadLen = 0;
-        for (int i = 0; i < 8; ++i) {
+        for (usize i = 0; i < 8; ++i) {
             payloadLen = (payloadLen << 8u) | static_cast<std::uint64_t>(std::to_integer<std::uint8_t>(ext[i]));
         }
     }
@@ -273,7 +273,7 @@ NetworkResult<WebSocketFrame> receiveFrameImpl(StreamT& stream, const WebSocketL
     if (frame.masked) {
         std::array<std::byte, 4> m{};
         if (auto r = streamReceiveExact(stream, m, cancel); !r) return std::unexpected(r.error());
-        for (int i = 0; i < 4; ++i) maskBytes[i] = std::to_integer<std::uint8_t>(m[i]);
+        for (usize i = 0; i < 4; ++i) maskBytes[i] = std::to_integer<std::uint8_t>(m[i]);
         frame.maskKey = (static_cast<u32>(maskBytes[0]) << 24u) | (static_cast<u32>(maskBytes[1]) << 16u) |
                         (static_cast<u32>(maskBytes[2]) << 8u) | static_cast<u32>(maskBytes[3]);
     }
@@ -308,25 +308,27 @@ std::string computeWebSocketAccept(std::string_view clientKey) {
 }
 
 std::vector<std::byte> encodeWebSocketFrame(const WebSocketFrame& frame) {
-    std::vector<std::byte> out;
-    out.reserve(14u + frame.payload.size());
+    // 머리 (최대 14 바이트: 2 + 확장 길이 8 + 마스크 4) 를 고정 버퍼에 만들고 출력은 한 번만 할당한다
+    std::array<std::byte, 14> head{};
+    usize headSize = 0;
+    const auto put = [&](std::byte v) { head[headSize++] = v; };
 
     const std::uint8_t b0 = static_cast<std::uint8_t>((frame.fin ? 0x80u : 0x00u) |
                                                       (static_cast<std::uint8_t>(frame.opcode) & 0x0Fu));
-    out.push_back(static_cast<std::byte>(b0));
+    put(static_cast<std::byte>(b0));
 
     const std::uint8_t maskBit = frame.masked ? 0x80u : 0x00u;
     const std::uint64_t len = frame.payload.size();
     if (len < 126u) {
-        out.push_back(static_cast<std::byte>(maskBit | static_cast<std::uint8_t>(len)));
+        put(static_cast<std::byte>(maskBit | static_cast<std::uint8_t>(len)));
     } else if (len <= 0xFFFFu) {
-        out.push_back(static_cast<std::byte>(maskBit | 126u));
-        out.push_back(static_cast<std::byte>((len >> 8u) & 0xFFu));
-        out.push_back(static_cast<std::byte>(len & 0xFFu));
+        put(static_cast<std::byte>(maskBit | 126u));
+        put(static_cast<std::byte>((len >> 8u) & 0xFFu));
+        put(static_cast<std::byte>(len & 0xFFu));
     } else {
-        out.push_back(static_cast<std::byte>(maskBit | 127u));
+        put(static_cast<std::byte>(maskBit | 127u));
         for (int i = 7; i >= 0; --i) {
-            out.push_back(static_cast<std::byte>((len >> (i * 8)) & 0xFFu));
+            put(static_cast<std::byte>((len >> (i * 8)) & 0xFFu));
         }
     }
 
@@ -336,11 +338,12 @@ std::vector<std::byte> encodeWebSocketFrame(const WebSocketFrame& frame) {
         maskBytes[1] = static_cast<std::uint8_t>((frame.maskKey >> 16u) & 0xFFu);
         maskBytes[2] = static_cast<std::uint8_t>((frame.maskKey >> 8u) & 0xFFu);
         maskBytes[3] = static_cast<std::uint8_t>(frame.maskKey & 0xFFu);
-        for (auto m : maskBytes) out.push_back(static_cast<std::byte>(m));
+        for (auto m : maskBytes) put(static_cast<std::byte>(m));
     }
 
-    const usize baseOffset = out.size();
-    out.resize(baseOffset + frame.payload.size());
+    const usize baseOffset = headSize;
+    std::vector<std::byte> out(baseOffset + frame.payload.size());
+    std::memcpy(out.data(), head.data(), baseOffset);
     if (!frame.payload.empty()) {
         if (frame.masked) {
             for (usize i = 0; i < frame.payload.size(); ++i) {
@@ -382,7 +385,7 @@ NetworkResult<WebSocketFrame> decodeWebSocketFrame(std::span<const std::byte> da
             return std::unexpected(wsErr(NetworkErrorCode::MalformedPacket, "Truncated 64-bit length"));
         }
         payloadLen = 0;
-        for (int i = 0; i < 8; ++i) {
+        for (usize i = 0; i < 8; ++i) {
             payloadLen = (payloadLen << 8u) | static_cast<std::uint64_t>(std::to_integer<std::uint8_t>(data[pos + i]));
         }
         pos += 8u;
@@ -398,7 +401,7 @@ NetworkResult<WebSocketFrame> decodeWebSocketFrame(std::span<const std::byte> da
         if (data.size() < pos + 4u) {
             return std::unexpected(wsErr(NetworkErrorCode::MalformedPacket, "Truncated masking key"));
         }
-        for (int i = 0; i < 4; ++i) maskBytes[i] = std::to_integer<std::uint8_t>(data[pos + i]);
+        for (usize i = 0; i < 4; ++i) maskBytes[i] = std::to_integer<std::uint8_t>(data[pos + i]);
         frame.maskKey = (static_cast<u32>(maskBytes[0]) << 24u) | (static_cast<u32>(maskBytes[1]) << 16u) |
                         (static_cast<u32>(maskBytes[2]) << 8u) | static_cast<u32>(maskBytes[3]);
         pos += 4u;

@@ -80,7 +80,7 @@ EchoResult runEcho(Endpoint serverAt, Endpoint clientAt, u32 count) {
                 auto decoded = decodePacket(std::span<const u8>(reinterpret_cast<const u8*>(buf.data()), d->bytes), kProtocol);
                 REQUIRE(decoded);
                 if (decoded->header.sequence == h.sequence) {
-                    r.rtt.add((networkNow().microseconds - sentAt.microseconds) / 1000.0);
+                    r.rtt.add(static_cast<double>(networkNow().microseconds - sentAt.microseconds) / 1000.0);
                     CHECK(decoded->payload.size() == payload.size());
                     done = true;
                     break;

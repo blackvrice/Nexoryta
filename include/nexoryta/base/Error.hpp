@@ -90,7 +90,7 @@ inline constexpr NetworkErrorCode kLastNetworkErrorCode = NetworkErrorCode::Cert
 struct NetworkError {
     NetworkErrorCode code = NetworkErrorCode::Unknown;
     std::string message; // 사람이 읽는 원인 (영어)
-    std::string context; // 대상: 주소 · 연결 · 옵션 이름 등. 없으면 빈 문자열
+    std::string context{}; // 대상: 주소 · 연결 · 옵션 이름 등. 없으면 빈 문자열
     i32 systemCode = 0;  // 운영체제 오류 번호 (WSAGetLastError · errno). 없으면 0
 
     // "ConnectionRefused: <message> [<context>] (system 10061)"

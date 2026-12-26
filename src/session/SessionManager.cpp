@@ -83,7 +83,7 @@ usize SessionManager::countState(SessionState s) const noexcept {
 usize SessionManager::countHost(const std::string& host) const noexcept {
     usize n = 0;
     for (const auto& [id, e] : m_sessions) {
-        n += (e.info.state != SessionState::Connecting && e.info.remoteHost == host) ? 1 : 0;
+        n += (e.info.state != SessionState::Connecting && e.info.remoteHost == host) ? 1u : 0u;
     }
     return n;
 }

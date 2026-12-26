@@ -48,7 +48,7 @@ int ping(EnetTransport& client, const TransportEndpoint& to, EnetTransport* inli
                 sentAt = networkNow();
                 (void)client.send(*c, legacy::kControlChannel, std::vector<std::byte>(32));
             } else if (e.type == TransportEvent::Type::Received) {
-                rtt.add((networkNow().microseconds - sentAt.microseconds) / 1000.0);
+                rtt.add(static_cast<double>(networkNow().microseconds - sentAt.microseconds) / 1000.0);
                 if (++got < 10) {
                     sentAt = networkNow();
                     (void)client.send(*c, legacy::kControlChannel, std::vector<std::byte>(32));

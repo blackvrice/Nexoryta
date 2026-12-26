@@ -138,7 +138,8 @@ public:
             return;
         }
         const uint64_t one = 1;
-        (void)::write(m_wakeFd, &one, sizeof(one));
+        // 실패는 eventfd 카운터가 가득 찬 경우뿐이고, 그때는 이미 깨울 신호가 있다 (GCC 는 (void) 로 warn_unused_result 를 끄지 못한다)
+        [[maybe_unused]] const auto written = ::write(m_wakeFd, &one, sizeof(one));
     }
 
 private:
