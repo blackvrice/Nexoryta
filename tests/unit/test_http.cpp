@@ -7,7 +7,8 @@
 
 #include <future>
 #include <string>
-#include <thread>
+
+#include "support/TestSupport.hpp"
 
 using namespace nexoryta;
 
@@ -56,7 +57,7 @@ TEST_CASE("Http: loopback HTTP/1.1 exchange over TCP") {
 
     std::promise<void> clientDone;
     auto doneFuture = clientDone.get_future();
-    std::jthread srv([&] {
+    test::JoiningThread srv([&] {
         auto acc = listener->accept();
         if (!acc) return;
         (void)httpServeOne(acc->connection, [](const HttpRequest& r) {
@@ -96,7 +97,7 @@ TEST_CASE("Http: loopback HTTPS exchange over TlsStream (SChannel)") {
 
     std::promise<void> clientDone;
     auto doneFuture = clientDone.get_future();
-    std::jthread srv([&] {
+    test::JoiningThread srv([&] {
         auto acc = listener->accept();
         if (!acc) return;
         TlsConfig sc;

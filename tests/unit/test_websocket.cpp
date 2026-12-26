@@ -7,7 +7,8 @@
 
 #include <future>
 #include <string>
-#include <thread>
+
+#include "support/TestSupport.hpp"
 
 using namespace nexoryta;
 
@@ -45,7 +46,7 @@ TEST_CASE("WebSocket: loopback ws:// handshake and text frame roundtrip") {
 
     std::promise<void> clientDone;
     auto doneFuture = clientDone.get_future();
-    std::jthread srv([&] {
+    test::JoiningThread srv([&] {
         auto acc = listener->accept();
         if (!acc) return;
         if (!webSocketServerHandshake(acc->connection)) return;
@@ -91,7 +92,7 @@ TEST_CASE("WebSocket: loopback wss:// handshake and frame over TLS") {
 
     std::promise<void> clientDone;
     auto doneFuture = clientDone.get_future();
-    std::jthread srv([&] {
+    test::JoiningThread srv([&] {
         auto acc = listener->accept();
         if (!acc) return;
         TlsConfig sc;

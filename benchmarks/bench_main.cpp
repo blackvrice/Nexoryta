@@ -12,6 +12,7 @@
 #include <nexoryta/transport/LoopbackTransport.hpp>
 #include <nexoryta/udp/UdpSocket.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>

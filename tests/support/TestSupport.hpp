@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace nexoryta::test {
@@ -26,6 +27,23 @@ inline std::string textOf(std::span<const std::byte> b) {
     }
     return s;
 }
+
+// 소멸할 때 join 하는 스레드. std::jthread 는 Apple libc++ (Xcode 16) 에 없다
+class JoiningThread {
+public:
+    template <class F>
+    explicit JoiningThread(F&& f) : m_thread(std::forward<F>(f)) {}
+    ~JoiningThread() {
+        if (m_thread.joinable()) {
+            m_thread.join();
+        }
+    }
+    JoiningThread(const JoiningThread&) = delete;
+    JoiningThread& operator=(const JoiningThread&) = delete;
+
+private:
+    std::thread m_thread;
+};
 
 // pred 가 참이 될 때까지 step 을 부른다 (실제 시간 상한). 참이 되면 true
 inline bool spinUntil(const std::function<bool()>& pred, const std::function<void()>& step,

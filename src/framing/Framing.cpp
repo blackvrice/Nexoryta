@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <limits>
 
 namespace nexoryta::inline NEXORYTA_ABI_NAMESPACE {

@@ -7,7 +7,8 @@
 
 #include <future>
 #include <string>
-#include <thread>
+
+#include "support/TestSupport.hpp"
 
 using namespace nexoryta;
 
@@ -64,7 +65,7 @@ TEST_CASE("Rpc: loopback TCP and TLS RPC call") {
 
         std::promise<void> clientDone;
         auto doneFuture = clientDone.get_future();
-        std::jthread srv([&] {
+        test::JoiningThread srv([&] {
             auto acc = listener->accept();
             if (!acc) return;
             (void)rpcServeOne(acc->connection, router);
@@ -96,7 +97,7 @@ TEST_CASE("Rpc: loopback TCP and TLS RPC call") {
 
         std::promise<void> clientDone;
         auto doneFuture = clientDone.get_future();
-        std::jthread srv([&] {
+        test::JoiningThread srv([&] {
             auto acc = listener->accept();
             if (!acc) return;
             TlsConfig sc;

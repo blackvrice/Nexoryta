@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 #include <nexoryta/session/SessionManager.hpp>
 #include <nexoryta/transport/LoopbackTransport.hpp>
 
